@@ -46,6 +46,23 @@
  * forward: launches from 2026-11-19 00:00 UTC onward (rerun with FROM=1795046400 after at least 7 days), with the
  * same variant chosen now = B (paid within 90 min, exit v2), must pass every line of the gate above on its own.
  *
+ * Patient exits (2026-11-26, owner via Rushr: "tidak semua entry nya jelek... stop loss hit tapi tidak lama dari itu,
+ * tokennya jadi runner"), fixed before their first run. EXITS=patient reports these next to exit v2:
+ *   v3 moonbag  no stop, no flow / time / flat-bonding exit: the position size is the risk limit. Sell 50% at +100%;
+ *               after that the rest trails 45% from its peak. Graduation (bonding >= 95%) sells what is left at that
+ *               minute (the curve data ends there; the post-graduation pool is not modelled).
+ *   v4 hold     buy and hold to graduation or the end of the window.
+ *   The owner's "hard red flag" exits (dev / top-10 dump, deleted CA tweet, honeypot) are not in this chain-only
+ *   data, so v3 has none: it is the plain "let it ride" case.
+ *   Window: HORIZON_H hours after launch (default 72; this check uses 168, so slow tokens get a week).
+ *   Same costs, the same 2x cost check, mean / median / wins / worst / without the best trade. Sets: the chain-only
+ *   picker over the 14 days, and MODE=dexpaid FROM=1795046400 variant B (the forward sample).
+ * MODE=breakout (EXPLORATION only, not a gate; owner: almost-bonded tokens "tertahan cukup lama, sebelum tiba
+ * tiba mendapat momentum"): entry at the first minute, within the window, where bonding is 30%-85%, the token is
+ * at least 6 h old, bonding moved less than 5 points over the previous 6 h (consolidation), and in the last hour
+ * buys were at least 3x the average hourly buys of the 5 hours before and at least 10, and bonding rose 3 points
+ * or more. Creator tax <= 2%. Reported with v2, v3 and v4.
+ *
  *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/research-trench-backtest.mts
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -63,6 +80,7 @@ const DAYS = 14;
 const SEC_PER_BLOCK = 0.11;
 const RUSHR_FEE = 0.0025;
 const SLIPPAGE = 0.005;
+const HORIZON_H = Number(process.env.HORIZON_H ?? 72);
 
 type Trade = [t: number, side: 0 | 1, eth: number, tokens: number, fee: number, tax: number, trader: string];
 type Launch = { token: string; curve: string; t: number; block: number; threshold: number };
@@ -149,8 +167,8 @@ function minutes(launch: Launch, list: Trade[]): Minute[] {
   let high = 0;
   let i = 0;
   const first = Math.floor(list[0][0] / 60) * 60;
-  // Entries happen within 24 h of launch; positions are followed for at most 72 h after launch.
-  const last = Math.min(Math.floor(list[list.length - 1][0] / 60) * 60, Math.floor((launch.t + 72 * 3600) / 60) * 60);
+  // Entries happen within 24 h of launch; positions are followed for at most HORIZON_H hours after launch.
+  const last = Math.min(Math.floor(list[list.length - 1][0] / 60) * 60, Math.floor((launch.t + HORIZON_H * 3600) / 60) * 60);
   let close = 0;
   const window: Trade[] = [];
   for (let m = first; m <= last; m += 60) {
@@ -191,7 +209,7 @@ function minutes(launch: Launch, list: Trade[]): Minute[] {
 type Result = { token: string; t: number; ret: number; exit: string };
 
 /** One position from minute index `e`, with exit v1 or v2. Returns the ETH return after costs. */
-function ride(ms: Minute[], e: number, version: 1 | 2, costEach: number, ethUsd: (t: number) => number): Result & { tokenIndex: number } {
+function ride(ms: Minute[], e: number, version: 1 | 2 | 3 | 4, costEach: number, ethUsd: (t: number) => number): Result & { tokenIndex: number } {
   const entry = ms[e].close;
   let open = 1; // share of the position still held
   let banked = 0; // value realised so far, in entry units (1 = the whole entry)
@@ -214,8 +232,22 @@ function ride(ms: Minute[], e: number, version: 1 | 2, costEach: number, ethUsd:
     const weakFlow = (m.sells1h > 0 ? m.buys1h / m.sells1h : Infinity) < 0.7 || m.vol1hEth * ethUsd(m.t) < 200;
     if (m.bonding >= 0.95) {
       sell(open, p);
-      exit = "95% bonding";
+      exit = version >= 3 ? "graduated" : "95% bonding";
       break;
+    }
+    if (version === 4) continue; // hold
+    if (version === 3) {
+      if (ladders === 0 && gain >= 1.0) {
+        sell(0.5, p);
+        ladders = 1;
+        trail = 0.45;
+      }
+      if (trail != null && p <= peak * (1 - trail)) {
+        sell(open, p);
+        exit = "trail 45%";
+        break;
+      }
+      continue;
     }
     if (version === 1) {
       if (p <= stopLine) {
@@ -356,7 +388,8 @@ async function main() {
   const report = (label: string, set: typeof entries) => {
     console.log(`\n${label}: ${set.length} trades`);
     const rows: Record<string, number[]> = {};
-    for (const version of [1, 2] as const) {
+    const versions = process.env.EXITS === "patient" ? ([2, 3, 4] as const) : ([1, 2] as const);
+    for (const version of versions) {
       for (const scale of [1, 2]) {
         const results = set.map((x) => ({ ...ride(x.ms, x.e, version, x.cost * scale, ethUsd), token: x.launch.token }));
         const rets = results.map((r) => r.ret).sort((a, b) => a - b);
@@ -372,10 +405,37 @@ async function main() {
         );
       }
     }
+    if (process.env.EXITS === "patient") return;
     const v2 = rows.v2x1;
     const pass = set.length >= 50 && v2[0] > 0 && rows.v2x2[0] > 0 && v2[1] > 0 && v2[2] >= -0.35 && v2[3] > 0 && v2[4] > 0 && v2[0] > rows.v1x1[0];
     console.log(`  GATE (v2): ${pass ? "PASS" : "NO-GO"}`);
   };
+  if (process.env.MODE === "breakout") {
+    const set: typeof entries = [];
+    for (const launch of tested) {
+      const list = (trades[launch.curve] ?? []).sort((a, b) => a[0] - b[0]);
+      if (!list.length) continue;
+      const buys = list.filter((x) => x[1] === 0);
+      const ethIn = buys.reduce((s, x) => s + x[2], 0);
+      const taxRate = ethIn > 0 ? buys.reduce((s, x) => s + x[5], 0) / ethIn : 0;
+      const feeRate = ethIn > 0 ? buys.reduce((s, x) => s + x[4], 0) / ethIn : 0.01;
+      if (taxRate > 0.02) continue;
+      const ms = minutes(launch, list);
+      const e = ms.findIndex((m, k) => {
+        if (m.t - launch.t < 6 * 3600 || m.bonding < 0.3 || m.bonding > 0.85) return false;
+        const sixAgo = ms.findLast((x) => x.t <= m.t - 6 * 3600);
+        const hourAgo = ms.findLast((x) => x.t <= m.t - 3600);
+        if (!sixAgo || !hourAgo) return false;
+        let lo = Infinity, hi = -Infinity;
+        for (let j = ms.indexOf(sixAgo); j <= ms.indexOf(hourAgo); j++) { lo = Math.min(lo, ms[j].bonding); hi = Math.max(hi, ms[j].bonding); }
+        const before = (m.buys6h - m.buys1h) / 5;
+        return k > 0 && hi - lo < 0.05 && m.buys1h >= 10 && m.buys1h >= 3 * Math.max(before, 1) && m.bonding - hourAgo.bonding >= 0.03;
+      });
+      if (e >= 0 && e < ms.length - 1) set.push({ launch, ms, e, cost: feeRate + taxRate + RUSHR_FEE + SLIPPAGE });
+    }
+    report("Breakout after consolidation (EXPLORATION)", set);
+    return;
+  }
   if (process.env.MODE === "dexpaid") {
     const from = Number(process.env.FROM ?? 0);
     const variants: Record<string, typeof entries> = { A: [], B: [], C: [], "D <=30m": [], "D 30-90m": [], "D >90m": [] };

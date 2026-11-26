@@ -1118,3 +1118,23 @@ Caveats: equal weight rebalanced every hour without a cost for moving capital be
 -6.8%, worst -67.5%, 45% winners; at 2x costs -11.9%.** Every gate line fails. The other variants also lose
 (A -4.3%, C -2.9%, D <=30m -0.8% with a -50% worst). Paying for a DEX listing does not make the "almost bonded"
 picker profitable, on old or new launches. Trench research closed unless a new kind of signal appears.
+
+## Trench patient exits and breakout entry (2026-11-26)
+Owner via Rushr: runners came after our stops; tokens consolidate, then break out; try "self-improvement".
+Pre-registered in 5f2d07c (v3 moonbag: no stop, half at +100%, rest trails 45%, sell at graduation; v4 hold to
+graduation; 7 day window; graduation priced at the curve's last minute, post-graduation pool not modelled).
+| Set | Trades | v2 mean (2x cost) | v3 moonbag mean (2x) / without best / median | v4 hold mean (2x) / without best / median |
+|---|---|---|---|---|
+| Chain-only picker, 14 days | 133 | -13.0% (-18.5%) | -30.8% (-35.5%) / -32.6% / -73.4% | -35.8% (-40.2%) / -37.7% / -74.0% |
+| DEX paid <= 90 min, 14 days | 43 | +0.1% (-8.1%) | +7.4% (-1.1%) / +2.5% / +2.2% | -0.4% (-8.3%) / -5.5% / -27.2% |
+| **Forward B (from 19 Nov)** | 38 | -4.6% (-11.9%) | **+14.2% (+5.5%) / +10.2% / -12.8%** | **+54.5% (+42.6%) / +36.5% / -15.5%** |
+| Breakout after consolidation (exploration) | 28 | -4.7% (-12.0%) | -7.9% (-14.7%) / -13.5% / -17.3% | +2.6% (-5.1%) / -5.7% / -24.6% |
+- The owner is right for filtered tokens: on the DEX-paid set, letting winners run beats exit v2, most in the
+  forward week (8 of 38 graduated; hold made +54.5% mean, still +36.5% without the best). On the broad picker,
+  patience is far worse: most tokens die (median -73%).
+- Caveats: small samples (38-43), a right-tail result (median still negative, worst -77% to -87%), the forward week
+  was already used once for the v2 gate, and selling exactly at graduation is idealised.
+- The breakout entry (exploration) shows no edge as defined.
+- Next, if the owner wants it: a NEW pre-registered forward test, DEX paid <= 90 min + v3 moonbag (v4 hold beside it),
+  launches from 2026-11-27, at least 14 days and 50 trades, gate: mean > 0 at 2x costs and without the best trade.
+  Design for the supervised loop: docs/trench-self-improvement-design.md.

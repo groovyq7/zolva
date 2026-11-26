@@ -1111,3 +1111,10 @@ Caveats: equal weight rebalanced every hour without a cost for moving capital be
 - Check on the 6 Lighter markets Zolva lists today (BTC ETH SOL XRP NEAR ZEC; LIST=..., added after the run): L+S
   1x +21%/yr, drop 10%; **L+S 2x +45%/yr, drop 20%**, 6 of 6 years up; 3x drop 29%. These 6 include the coins the
   Vol Trend rounds were tuned on, so this subset is less independent than the 19-coin result; use 2x, not 3x.
+
+## Trench DEX-paid forward test (pre-registered, 2026-11-26): NO-GO
+`MODE=dexpaid FROM=1795046400` (launches from 2026-11-19 00:00 UTC, 7 days), the gate fixed on 2026-11-18.
+**Variant B** (paid within 90 min of launch), exit v2: **38 trades, mean -4.6%, median -3.5%, without the best trade
+-6.8%, worst -67.5%, 45% winners; at 2x costs -11.9%.** Every gate line fails. The other variants also lose
+(A -4.3%, C -2.9%, D <=30m -0.8% with a -50% worst). Paying for a DEX listing does not make the "almost bonded"
+picker profitable, on old or new launches. Trench research closed unless a new kind of signal appears.

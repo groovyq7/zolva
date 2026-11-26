@@ -57,6 +57,11 @@
  *   Window: HORIZON_H hours after launch (default 72; this check uses 168, so slow tokens get a week).
  *   Same costs, the same 2x cost check, mean / median / wins / worst / without the best trade. Sets: the chain-only
  *   picker over the 14 days, and MODE=dexpaid FROM=1795046400 variant B (the forward sample).
+ * FORWARD GATE for the moonbag (2026-11-26, owner "ya semua"), fixed now: MODE=dexpaid FROM=1795737600 (launches from
+ * 2026-11-27 00:00 UTC) EXITS=patient HORIZON_H=168, run once at least 14 days of launches exist (from 2026-12-11).
+ * Variant B (DEX paid within 90 min of launch), exit v3 moonbag (v4 hold reported beside it). PASS only if: at least
+ * 50 trades, and v3's mean return per trade is above 0 at 2x costs, and v3's mean without its single best trade is
+ * above 0 at 1x costs. Anything else: NO-GO.
  * MODE=breakout (EXPLORATION only, not a gate; owner: almost-bonded tokens "tertahan cukup lama, sebelum tiba
  * tiba mendapat momentum"): entry at the first minute, within the window, where bonding is 30%-85%, the token is
  * at least 6 h old, bonding moved less than 5 points over the previous 6 h (consolidation), and in the last hour
@@ -405,7 +410,12 @@ async function main() {
         );
       }
     }
-    if (process.env.EXITS === "patient") return;
+    if (process.env.EXITS === "patient") {
+      const v3 = rows.v3x1;
+      const passMoon = set.length >= 50 && rows.v3x2[0] > 0 && v3[1] > 0;
+      console.log(`  GATE (v3 moonbag, forward): ${passMoon ? "PASS" : "NO-GO"} (n ${set.length}, mean 2x ${pct(rows.v3x2[0])}, without best ${pct(v3[1])})`);
+      return;
+    }
     const v2 = rows.v2x1;
     const pass = set.length >= 50 && v2[0] > 0 && rows.v2x2[0] > 0 && v2[1] > 0 && v2[2] >= -0.35 && v2[3] > 0 && v2[4] > 0 && v2[0] > rows.v1x1[0];
     console.log(`  GATE (v2): ${pass ? "PASS" : "NO-GO"}`);

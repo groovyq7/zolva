@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PublicAgent } from "./format";
-import { filterAgents, filterByAssetClass, filterTrades } from "./tools";
+import { filterAgents, filterByAssetClass, filterSignalMarkets, filterTrades } from "./tools";
 
 const agent = (id: string, strategy: string, markets: string[], returnPct: number, vsHoldingPts: number, maxDrawdownPct: number) =>
   ({ id, strategy, markets, returnPct, vsHoldingPts, maxDrawdownPct }) as PublicAgent;
@@ -61,5 +61,17 @@ describe("filterTrades", () => {
     expect(filterTrades(trades, { market: "eth" })).toEqual([trades[0], trades[2]]);
     expect(filterTrades(trades, { agentId: "A1" })).toEqual([trades[0], trades[1]]);
     expect(filterTrades(trades, { limit: 1 })).toEqual([trades[0]]);
+  });
+});
+
+describe("filterSignalMarkets", () => {
+  const body = { signal: "vol-trend", asOf: "2026-11-30T12:00:00.000Z", markets: [{ market: "BTC-PERP" }, { market: "SOL-PERP" }] };
+
+  it("keeps one market, not case sensitive, and everything else in the body", () => {
+    expect(filterSignalMarkets(body, "sol-perp")).toEqual({ ...body, markets: [{ market: "SOL-PERP" }] });
+  });
+  it("returns the whole body without a market, and no markets for an unknown one", () => {
+    expect(filterSignalMarkets(body)).toBe(body);
+    expect(filterSignalMarkets(body, "DOGE-PERP").markets).toEqual([]);
   });
 });

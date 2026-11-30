@@ -10,10 +10,11 @@ import { DISCLAIMER } from "./format";
 import { cachedBody } from "./http";
 import { KEYED_INSTRUCTIONS, registerActionTools } from "./mcp-actions";
 import { MCP_VERSION } from "./mcp-version";
-import { filterAgents, filterByAssetClass, filterTrades, READ_TOOLS } from "./tools";
+import { volTrendBody } from "./signals-data";
+import { filterAgents, filterByAssetClass, filterSignalMarkets, filterTrades, READ_TOOLS } from "./tools";
 
 /**
- * Zolva's MCP server (docs: /docs/mcp): the public API as seven read-only tools, so AI
+ * Zolva's MCP server (docs: /docs/mcp): the public API as read-only tools, so AI
  * assistants can read published agents, their decisions, markets and trades. Same data,
  * same cache and same rules as /api/public/v1: paper agents only, no wallets, no login.
  *
@@ -101,6 +102,16 @@ export function createMcpServer(keyed?: { caller: ApiCaller; deps: ActionDeps })
     "get_consensus",
     { ...READ_TOOLS.get_consensus, annotations: READ_ONLY },
     async (input) => json(consensusAnswer(await cachedBody("consensus", TTL.consensus, consensusBody), input)),
+  );
+
+  server.registerTool(
+    "get_signal",
+    { ...READ_TOOLS.get_signal, annotations: READ_ONLY },
+    async ({ market }) => {
+      // The same loader and cache time as GET /api/public/v1/signals/vol-trend, so the tool and the endpoint agree.
+      const body = await cachedBody("signals/vol-trend", TTL.signals, volTrendBody);
+      return body ? json(filterSignalMarkets(body, market)) : notFound("The Vol Trend signal is not available right now.");
+    },
   );
 
   return server;

@@ -9,7 +9,7 @@ import { DECISION_HOURS, type PublicAgent } from "./format";
 export const AGENT_SORTS = ["return", "vs_holding", "drawdown"] as const;
 
 /**
- * The seven keyless MCP tools: name, title, description and inputs. lib/public-api/mcp.ts
+ * The keyless MCP tools: name, title, description and inputs. lib/public-api/mcp.ts
  * registers them with their handlers, and /docs/mcp renders its tool table from here.
  */
 export const READ_TOOLS = {
@@ -66,6 +66,14 @@ export const READ_TOOLS = {
       venue: z.enum(["spot", "perps"]).optional().describe("Only spot or only perps markets"),
     },
   },
+  get_signal: {
+    title: "Vol Trend signal",
+    description:
+      "What Zolva's Vol Trend rule says now on the 6 Lighter perps of the Vol Trend Portfolio 2x agent (beta). Per market: entry (long, short or none: what an agent with no position would do this hour), held (what the paper twin holds), the newest price and the rule's own conditions. It comes from the same engine function and parameters as that agent. The state of a rule, not investment advice; between the long and short levels the rule keeps what it holds, so entry none is not the same as being out.",
+    inputSchema: {
+      market: z.string().max(17).optional().describe("Only this market, such as BTC-PERP or SOL-PERP"),
+    },
+  },
 };
 
 export type AgentSort = (typeof AGENT_SORTS)[number];
@@ -88,6 +96,12 @@ export function filterAgents(
 
 export function filterByAssetClass<T extends { assetClass: string; venue?: string }>(markets: T[], assetClass?: string, venue?: string): T[] {
   return markets.filter((market) => (!assetClass || market.assetClass === assetClass) && (!venue || market.venue === venue));
+}
+
+/** The signal body with only the wanted market, matched like the other tools (not case sensitive); everything else stays. */
+export function filterSignalMarkets<T extends { markets: { market: string }[] }>(body: T, market?: string): T {
+  const wanted = market?.toUpperCase();
+  return wanted ? { ...body, markets: body.markets.filter((row) => row.market === wanted) } : body;
 }
 
 export function filterTrades<T extends { market: string; agentId: string }>(trades: T[], options: { market?: string; agentId?: string; limit?: number }): T[] {

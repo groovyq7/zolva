@@ -16,7 +16,8 @@ export const PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
 export type BuiltTx = { chainId: number; to: string; data: string; value: string; gas?: string };
 export type Build = {
   tx: BuiltTx;
-  approvals: { kind: string; token: string; spender: string; tx: BuiltTx }[];
+  // Rushr leaves chainId off approval transactions on some builds (OPTRA's Uniswap v4 sell, 2026-11-27).
+  approvals: { kind: string; token: string; spender: string; tx: Omit<BuiltTx, "chainId"> & { chainId?: number } }[];
   followUp: { kind: "rushr_fee"; amount: string; tx: BuiltTx } | null;
   quote: { amountIn: string; amountOut: string; minAmountOut: string; pool: { venue: string; curve?: string }; fee: { feeAmount: string } };
   simulation?: { ok: boolean; error: string | null };
@@ -43,7 +44,8 @@ export function checkBuild(b: Build, expect: { side: "buy" | "sell"; token: stri
   } else {
     if (BigInt(b.tx.value) !== 0n) fail("a sell that sends ETH");
     for (const approval of b.approvals) {
-      if (approval.tx.chainId !== CHAIN_ID || BigInt(approval.tx.value) !== 0n) fail("approval chain or value");
+      // A missing chainId is fine: the executor always signs for Robinhood Chain. Another chain is not.
+      if ((approval.tx.chainId !== undefined && approval.tx.chainId !== CHAIN_ID) || BigInt(approval.tx.value) !== 0n) fail("approval chain or value");
       if (lower(approval.tx.to) === lower(expect.token)) {
         const call = decodeFunctionData({ abi: approveAbi, data: approval.tx.data as Hex });
         const spender = lower(call.args[0]);
@@ -51,6 +53,8 @@ export function checkBuild(b: Build, expect: { side: "buy" | "sell"; token: stri
       } else if (lower(approval.tx.to) === PERMIT2) {
         const call = decodeFunctionData({ abi: permit2Abi, data: approval.tx.data as Hex });
         if (lower(call.args[0]) !== lower(expect.token) || lower(call.args[1]) !== UNIVERSAL_ROUTER) fail("Permit2 approval for another token or spender");
+        // The router may move exactly what this sell sells, no more.
+        if (call.args[2] > expect.amountIn) fail(`Permit2 approval of ${call.args[2]}, more than the ${expect.amountIn} sold`);
       } else fail(`approval sent to ${approval.tx.to}`);
     }
   }

@@ -352,6 +352,35 @@ describe("checkBuild (Lab cases)", () => {
     expect(() => checkBuild(withFee("16127780299081"), expectSell)).not.toThrow();
     expect(() => checkBuild(withFee("16200000000000"), expectSell)).toThrow(/over 1%/);
   });
+
+  it("accepts OPTRA's real Uniswap v4 sell (approvals without chainId), and nothing looser", () => {
+    // Rushr's build for @vyz1's OPTRA sell, 2026-11-30 (refused 3231 times as "approval chain or value").
+    const optra = "0xc46f6a8149d5a400a230d3cdfc7a3a9abf3150fc";
+    const amount = 178316596132600570626147n;
+    const erc20 = { to: optra, data: "0x095ea7b3000000000000000000000000000000000022d473030f116ddee9f6b43ac78ba3ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", value: "0" };
+    const permit2 = {
+      to: PERMIT2,
+      data: "0x87517c45000000000000000000000000c46f6a8149d5a400a230d3cdfc7a3a9abf3150fc000000000000000000000000204faca1764b154221e35c0d20abb3c5257104980000000000000000000000000000000000000000000025c28fe23cc882bac063000000000000000000000000000000000000000000000000000000006b3483d8",
+      value: "0",
+    };
+    const build: Build = {
+      tx: { chainId: 4663, to: UNIVERSAL_ROUTER, data: "0x3593564c", value: "0" },
+      approvals: [
+        { kind: "erc20", token: optra, spender: PERMIT2, tx: erc20 },
+        { kind: "permit2", token: optra, spender: UNIVERSAL_ROUTER, tx: permit2 },
+      ],
+      followUp: null,
+      quote: { amountIn: amount.toString(), amountOut: "3052639235295857", minAmountOut: "2961060058236981", pool: { venue: "uniswap-v4" }, fee: { feeAmount: "30834739750463" } },
+      simulation: { ok: true, error: null },
+    };
+    const expectOptra = { side: "sell" as const, token: optra, curve: "0x18318ee3522563f9fe06a1da13b57c38e9389af7", amountIn: amount };
+    expect(() => checkBuild(build, expectOptra)).not.toThrow();
+    // Still refused: an approval for another chain or with ETH, and a Permit2 approval larger than the sell.
+    const withApproval = (index: number, change: object): Build => ({ ...build, approvals: build.approvals.map((item, i) => (i === index ? { ...item, tx: { ...item.tx, ...change } } : item)) });
+    expect(() => checkBuild(withApproval(0, { chainId: 1 }), expectOptra)).toThrow(/approval chain or value/);
+    expect(() => checkBuild(withApproval(1, { value: "1" }), expectOptra)).toThrow(/approval chain or value/);
+    expect(() => checkBuild(build, { ...expectOptra, amountIn: amount - 1n })).toThrow(/more than the/);
+  });
 });
 
 describe("policy", () => {

@@ -16,7 +16,6 @@ export const WHATS_NEW_SEEN_KEY = "zolva.whats-new.seen";
 /** Entries the card may show: the newest few, so a first visit does not get the whole history. */
 export const WHATS_NEW_MAX = 3;
 
-const COMMIT_LINK = "https://github.com/zolvaagent/zolva/commit/";
 const SITE = "https://zolvaagent.app";
 
 /** Newest entries first (DEVLOG order), each linked to the page it is about. */

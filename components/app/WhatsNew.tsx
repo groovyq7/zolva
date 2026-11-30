@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { unseenItems, WHATS_NEW_SEEN_KEY, type WhatsNewItem } from "@/lib/whats-new";
 
@@ -14,22 +14,29 @@ function shortDate(date: string): string {
  * Dashboard card with the dev log entries the visitor has not seen. Closing it saves the newest
  * entry's id in this browser, so it comes back only when a newer entry ships.
  */
+/** The id the visitor last closed the card on, or null when none is kept or storage is blocked (private mode, site data off). */
+function readSeen(): string | null {
+  try {
+    return localStorage.getItem(WHATS_NEW_SEEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+// The record only changes in this tab (close below) or another one; this tab re-reads it when it is told.
+const subscribe = (onChange: () => void) => {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+};
+
 export function WhatsNew({ items }: { items: WhatsNewItem[] }) {
-  // Null until mounted: the record lives in localStorage, and rendering nothing on the server
-  // avoids a flash of the card for visitors who already closed it.
-  const [shown, setShown] = useState<WhatsNewItem[] | null>(null);
+  // undefined on the server and while hydrating: the record lives in localStorage, and rendering nothing
+  // until it is read avoids a flash of the card for visitors who already closed it.
+  const seen = useSyncExternalStore(subscribe, readSeen, () => undefined);
+  const [closed, setClosed] = useState(false);
+  const shown = seen === undefined || closed ? [] : unseenItems(items, seen);
 
-  useEffect(() => {
-    let seen: string | null = null;
-    try {
-      seen = localStorage.getItem(WHATS_NEW_SEEN_KEY);
-    } catch {
-      // Storage blocked (private mode, site data off): show the newest entries every visit.
-    }
-    setShown(unseenItems(items, seen));
-  }, [items]);
-
-  if (!shown?.length) return null;
+  if (!shown.length) return null;
 
   const close = () => {
     try {
@@ -37,7 +44,7 @@ export function WhatsNew({ items }: { items: WhatsNewItem[] }) {
     } catch {
       // Nothing to keep; the card still closes for this visit.
     }
-    setShown([]);
+    setClosed(true);
   };
 
   return (

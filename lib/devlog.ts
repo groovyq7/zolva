@@ -38,6 +38,14 @@ const commit = (hash: string) => ({
 
 export const DEVLOG: DevlogEntry[] = [
   {
+    id: "2026-11-30-signal-api-v0",
+    date: "2026-11-30",
+    area: "API & MCP",
+    title: "Signal API v0: what the Vol Trend rule says now",
+    body: "A new free, read-only endpoint, GET /api/public/v1/signals/vol-trend, reports the state of the Vol Trend rule on the 6 Lighter perps of the Vol Trend Portfolio 2x agent. For each market it says what an agent with no position would do this hour (long, short or none), what the paper twin actually holds, and the rule's own conditions. It calls the same engine function with the same parameters as that agent, so the signal cannot drift from the rule. It is a beta: free for now, the shape may change, and it is the state of a rule, not advice.",
+    sources: [commit("0ce0910"), { label: "/docs/public-api", href: "https://zolvaagent.app/docs/public-api#signals" }],
+  },
+  {
     id: "2026-11-30-proof-page-v1",
     date: "2026-11-30",
     area: "Agents",

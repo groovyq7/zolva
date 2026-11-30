@@ -38,6 +38,14 @@ const commit = (hash: string) => ({
 
 export const DEVLOG: DevlogEntry[] = [
   {
+    id: "2026-11-30-mcp-get-signal",
+    date: "2026-11-30",
+    area: "API & MCP",
+    title: "MCP tool get_signal",
+    body: "The Zolva MCP server has a new keyless tool, get_signal. It returns the Vol Trend signal that the REST endpoint /signals/vol-trend returns, for one market or all six: what an agent with no position would do this hour, what the paper twin holds, and the rule's own conditions. It is read only and a beta, and the state of a rule, not advice. The server now lists eight keyless tools. The npm package @zolva/mcp forwards to the same server, so it has the tool without a new release.",
+    sources: [commit("e882090"), { label: "/docs/mcp", href: "https://zolvaagent.app/docs/mcp" }],
+  },
+  {
     id: "2026-11-30-signal-api-v0",
     date: "2026-11-30",
     area: "API & MCP",

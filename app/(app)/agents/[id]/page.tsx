@@ -5,8 +5,9 @@ import { notFound } from "next/navigation";
 import { AgentView, type Preview } from "@/components/app/AgentView";
 import { readFingerprint } from "@/lib/agents/fingerprint";
 import { agentParams } from "@/lib/agents/plan";
+import { canViewAgent } from "@/lib/agents/visibility";
 import { getSessionAddress, LOGIN_METHOD_COOKIE } from "@/lib/auth/session";
-import { getAgentDetail, type AgentDetail } from "@/lib/data/agents";
+import { getAgentDetail } from "@/lib/data/agents";
 import { palisecLinkStatus } from "@/lib/data/palisec";
 import { loadLedger } from "@/lib/data/ledger";
 import { getCredits } from "@/lib/data/credits";
@@ -19,10 +20,7 @@ import { db } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-// A page stays public once the agent has been published, even after its owner unpublishes it:
-// unpublishing only takes it off the leaderboard, it never hides the record.
-const canView = (detail: AgentDetail, address: string | null) =>
-  detail.agent.published_at !== null || detail.agent.first_published_at !== null || address === detail.agent.owner;
+const canView = canViewAgent;
 
 export async function generateMetadata({ params }: PageProps<"/agents/[id]">): Promise<Metadata> {
   const client = db();

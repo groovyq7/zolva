@@ -23,6 +23,7 @@ import { aiModel, formatCredits } from "@/lib/ai/models";
 import type { Decision } from "@/lib/engine/engine";
 import { explainDecision, type Explanation } from "@/lib/engine/explain";
 import { agentParams } from "@/lib/agents/plan";
+import { backtestFor } from "@/lib/agents/proof";
 import type { Rules } from "@/lib/engine/rules";
 import { RulesFingerprint } from "@/components/app/RulesFingerprint";
 import { RulesSummary } from "@/components/app/RulesSummary";
@@ -779,6 +780,14 @@ export function AgentView({
       {/* The whole strategy in plain words, from the agent's params (lib/engine/summary.ts). */}
       <RulesSummary lines={howItTrades} />
       {fingerprint && <RulesFingerprint fingerprint={fingerprint} />}
+      {/* Only agents Research stored a backtest for have a proof page (lib/agents/proof.ts). */}
+      {backtestFor(engineParams) && (
+        <p className="strategy-prompt__note">
+          <Link className="text-link" href={`/agents/${agent.id}/proof`}>
+            Proof: live record vs backtest
+          </Link>
+        </p>
+      )}
       {/* The creator's own words (prompt mode). Shown to the owner, and to everyone once published. */}
       {agent.strategy_prompt && (isOwner || agent.published_at) && (
         <section className="rules-summary strategy-prompt" aria-label="Strategy in the creator's words">

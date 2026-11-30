@@ -107,6 +107,8 @@ Everything still open, in priority order. Details are in the sections below.
 **Maintenance**
 - [ ] `npm audit` (build tools only), remove the `permissionless.ox` override once Privy updates
 - [ ] Watch the first live AI reviews once a user agent has the co-pilot on
+- [x] @zolva_lab bot exits unblocked (2026-11-30, private repo zolvaagent/zolva-lab-agent, now pushed, VPS runs 96d9cf1). ISO's sell was refused 1382 times (the 1% fee cap was measured on the net quote, not the gross), and Uniswap v4 approvals without a chainId were refused; both fixes were already in the main repo (429d5e3, d7e4e3b) and are now ported. RUBY and GHOST then failed on chain; the bot now estimates gas before signing (a doomed swap costs no gas), replays a reverted tx to log the revert data, backs off 2 to 30 min per trade, skips ERC20 approvals already in place and sets its own Permit2 allowance when short. Both closed 2026-11-30 06:00 UTC. The first revert's cause (Permit2 AllowanceExpired(0)) is understood, why the retry worked is not proven. No devlog entry: the repo is private, nothing public to link
+- [ ] Lab bot watchdog (owner: not urgent): alert when an open position's exit has failed for over 10 minutes. Cheapest is a Telegram message from the bot itself (needs a bot token in the VPS `.env`, set by the owner); a Cloudflare-side check is sturdier but bigger. Also decide whether `pm2 save` needs repeating after future restarts (saved 2026-11-30)
 
 ## Now
 - [x] Research competitor Heurix (heurix.xyz/docs)

@@ -145,6 +145,29 @@ export function checkFill(before: number, after: number, side: "buy" | "sell", p
   return { status: moved >= plannedBase - tolerance ? "filled" : "partial", filledBase: moved };
 }
 
+export type SentOrder = { token: string; side: "buy" | "sell"; plannedBase: number };
+
+/**
+ * Settles orders that were sent without waiting for their fill (the hourly runner sends every order
+ * first, then reads the account once). Each market's size change between the two reads is handed to
+ * that market's orders in the order they were sent, each taking at most its planned size, so one
+ * read settles several orders and never credits more than Lighter moved.
+ * Returns one result per order, in the same order as `orders`.
+ */
+export function attributeFills(orders: SentOrder[], sizeBefore: Map<string, number>, sizeAfter: Map<string, number>): FillCheck[] {
+  const left = new Map<string, number>();
+  return orders.map((order) => {
+    const moved = left.get(order.token) ?? (sizeAfter.get(order.token) ?? 0) - (sizeBefore.get(order.token) ?? 0);
+    const direction = order.side === "buy" ? 1 : -1;
+    const taken = Math.min(Math.max(moved * direction, 0), order.plannedBase);
+    left.set(order.token, moved - direction * taken);
+    // Sizes are rounded to the market's size decimals on both sides, so a millionth of the order is noise.
+    const tolerance = order.plannedBase * 1e-6;
+    if (taken <= tolerance) return { status: "none", filledBase: 0 };
+    return { status: taken >= order.plannedBase - tolerance ? "filled" : "partial", filledBase: taken };
+  });
+}
+
 /** Lighter's client order index: unique per account across markets, at most 2^48 - 1. Milliseconds fit for millennia. */
 export function clientOrderIndex(nowMs: number): number {
   return Math.floor(nowMs) % 2 ** 48;

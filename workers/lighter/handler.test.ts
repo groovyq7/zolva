@@ -109,6 +109,19 @@ describe("zolva-lighter handler", () => {
     expect(silent.calls.filter((call) => call.path === "/api/v1/sendTx")).toHaveLength(1);
   });
 
+  it("with wait: false, answers 'sent' once Lighter accepts the order, without reading the account or sleeping", async () => {
+    const { deps, calls, signed } = fakeLighter({ fillTo: { size: 0.281, sign: -1 } });
+    let slept = 0;
+    const body = await (await handle(post("/order", { accountIndex: 77, marketId: 3, side: "sell", usd: 20, reduceOnly: false, maxSlippageBps: 50, wait: false }), ENV, { ...deps, sleep: async () => void slept++ })).json();
+    expect(body).toMatchObject({ status: "sent", plannedBase: 0.281, txHash: "abc123" });
+    expect(signed).toHaveLength(1);
+    expect(slept).toBe(0);
+    expect(calls.some((call) => call.path.startsWith("/api/v1/account"))).toBe(false);
+    // A rejected send is still reported as rejected.
+    const rejected = fakeLighter({ sendCode: 21100 });
+    expect(await (await handle(post("/order", { accountIndex: 77, marketId: 3, side: "sell", usd: 20, reduceOnly: false, maxSlippageBps: 50, wait: false }), ENV, rejected.deps)).json()).toMatchObject({ status: "rejected" });
+  });
+
   it("waits for a slow fill", async () => {
     const { deps } = fakeLighter({ fillTo: { size: 0.281, sign: 1 }, afterChecks: 3 });
     expect(await (await handle(post("/order", { accountIndex: 77, marketId: 3, side: "buy", usd: 20, reduceOnly: false, maxSlippageBps: 50 }), ENV, deps)).json()).toMatchObject({ status: "filled" });

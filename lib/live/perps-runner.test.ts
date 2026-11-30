@@ -36,7 +36,7 @@ const AGENT = {
 type Call = { table?: string; op: string; payload?: unknown; filters: string[]; rpc?: string; args?: unknown };
 
 /** A tiny stand-in for the Supabase client: answers by table and records every write. */
-function fakeDb(options: { enabled?: boolean; positions?: unknown[] } = {}) {
+function fakeDb(options: { enabled?: boolean; positions?: unknown[]; hourClaimed?: boolean; fillError?: string } = {}) {
   const calls: Call[] = [];
   const answer = (call: Call): { data: unknown; error: null } => {
     if (call.table === "live_settings") return { data: { enabled: options.enabled ?? true, daily_volume_usd: 300, max_slippage_bps: 50 }, error: null };
@@ -67,14 +67,20 @@ function fakeDb(options: { enabled?: boolean; positions?: unknown[] } = {}) {
     from: query,
     rpc: (name: string, args: unknown) => {
       calls.push({ op: "rpc", rpc: name, args, filters: [] });
-      return Promise.resolve({ data: true, error: null });
+      // apply_agent_hour answers false when another tick already owns the hour.
+      if (name === "apply_lighter_fill" && options.fillError) return Promise.resolve({ data: null, error: { message: options.fillError } });
+      return Promise.resolve({ data: name === "apply_agent_hour" ? !options.hourClaimed : true, error: null });
     },
   };
   return { db: db as never, calls };
 }
 
-/** zolva-lighter, faked: a flat account until an order fills, then the filled position. */
-function fakeLighter(position: { size: number; avgEntryPrice: number } | null = null) {
+/**
+ * zolva-lighter, faked: a flat account until an order fills, then the filled position. With wait: false
+ * it answers "sent" like the real one; `fills: false` is an order Lighter accepts but never fills, and
+ * `orderFails` is a run that dies while sending.
+ */
+function fakeLighter(position: { size: number; avgEntryPrice: number } | null = null, options: { fills?: boolean; orderFails?: boolean } = {}) {
   const requests: { path: string; body?: Record<string, unknown> }[] = [];
   let current = position;
   const binding = {
@@ -86,14 +92,23 @@ function fakeLighter(position: { size: number; avgEntryPrice: number } | null = 
         return Response.json({ index: 77, collateral: 50, available: 50, totalValue: 50, positions: current ? [{ marketId: 3, symbol: "SOL", size: current.size, avgEntryPrice: current.avgEntryPrice, unrealizedPnl: 0, marginMode: 1 }] : [] });
       }
       if (url.pathname === "/order") {
-        current = { size: (body!.side === "buy" ? 1 : -1) * Number(body!.base), avgEntryPrice: 110 };
-        return Response.json({ status: "filled", filledBase: body!.base, plannedBase: body!.base, txHash: "ABCDEF0123456789abcdef0123456789abcdef01" });
+        if (options.orderFails) throw new Error("the invocation ended");
+        if (options.fills !== false) current = { size: (body!.side === "buy" ? 1 : -1) * Number(body!.base), avgEntryPrice: 110 };
+        const txHash = "ABCDEF0123456789abcdef0123456789abcdef01";
+        if (body!.wait === false) return Response.json({ status: "sent", plannedBase: body!.base, txHash });
+        return Response.json({ status: "filled", filledBase: body!.base, plannedBase: body!.base, txHash });
       }
       return Response.json({ error: "not found" }, { status: 404 });
     },
   };
   return { binding, requests };
 }
+
+/** No real waiting in tests: count the settle waits instead. */
+const noSleep = () => {
+  const waits: number[] = [];
+  return { waits, options: { sleep: async (ms: number) => void waits.push(ms) } };
+};
 
 describe("perps live runner (Lighter)", () => {
   beforeEach(() => vi.useRealTimers());
@@ -106,17 +121,22 @@ describe("perps live runner (Lighter)", () => {
     expect(requests).toEqual([]);
   });
 
-  it("syncs from Lighter, decides, orders through zolva-lighter, records the fill and syncs again", async () => {
+  it("syncs from Lighter, decides, sends the order without waiting, settles the fill from one read and syncs again", async () => {
     const { db, calls } = fakeDb();
     const { binding, requests } = fakeLighter();
-    const result = await runLighterAgents(db, binding, "t");
-    expect(result).toMatchObject({ enabled: true, agents: 1, failed: [], paused: [] });
+    const { waits, options } = noSleep();
+    const result = await runLighterAgents(db, binding, "t", options);
+    expect(result).toMatchObject({ enabled: true, agents: 1, failed: [], paused: [], durationMs: expect.any(Number) });
     expect(result.orders).toEqual([{ agentId: "agent-1", token: "SOL-PERP", side: "buy", status: "filled", detail: expect.any(String) }]);
 
-    // Lighter first, the order, then Lighter again.
+    // Lighter first, the order, then Lighter again (once: the fill is there on the first look).
     expect(requests.map((r) => r.path)).toEqual(["/account", "/order", "/account"]);
+    expect(waits).toEqual([1500]);
     const order = requests[1].body!;
-    expect(order).toMatchObject({ accountIndex: 77, marketId: 3, side: "buy", reduceOnly: false, maxSlippageBps: 50 });
+    expect(order).toMatchObject({ accountIndex: 77, marketId: 3, side: "buy", reduceOnly: false, maxSlippageBps: 50, wait: false });
+    // Recorded as submitted (with Lighter's tx) before the fill is settled.
+    const submitted = calls.find((c) => c.table === "executions" && c.op === "update")!.payload as Record<string, unknown>;
+    expect(submitted).toMatchObject({ status: "submitted", lighter_tx_hash: "abcdef0123456789abcdef0123456789abcdef01" });
     // 50% of $50 at $110, less the 0.05% perps cost: about 0.227 SOL.
     expect(Number(order.base)).toBeCloseTo((25 * (1 - 0.0005)) / 110, 6);
 
@@ -128,6 +148,43 @@ describe("perps live runner (Lighter)", () => {
     expect(execution).toMatchObject({ venue: "lighter", side: "buy", reduce_only: false, decided_ts: new Date(1_002 * 3600 * 1000).toISOString() });
     // The hour's value is Lighter's own account value.
     expect((calls.find((c) => c.rpc === "apply_agent_hour")!.args as Record<string, unknown>).p_equity).toBe(50);
+  });
+
+  it("leaves an accepted order that never fills as submitted, records no fill, and stops looking after 4 reads", async () => {
+    const { db, calls } = fakeDb();
+    const { binding, requests } = fakeLighter(null, { fills: false });
+    const { waits, options } = noSleep();
+    const result = await runLighterAgents(db, binding, "t", options);
+    expect(result.orders).toEqual([{ agentId: "agent-1", token: "SOL-PERP", side: "buy", status: "unconfirmed", detail: "accepted, fill not seen yet" }]);
+    expect(requests.map((r) => r.path)).toEqual(["/account", "/order", "/account", "/account", "/account", "/account"]);
+    expect(waits).toEqual([1500, 1500, 1500, 1500]);
+    expect(calls.filter((c) => c.op === "rpc").map((c) => c.rpc)).toEqual(["sync_lighter_agent", "apply_agent_hour", "sync_lighter_agent"]);
+    // Only one order ever went out.
+    expect(requests.filter((r) => r.path === "/order")).toHaveLength(1);
+  });
+
+  it("still syncs from Lighter when recording a fill fails, and reports it", async () => {
+    const { db, calls } = fakeDb({ fillError: 'violates check constraint "executions_confirmed_has_fill"' });
+    const { binding } = fakeLighter();
+    const result = await runLighterAgents(db, binding, "t", noSleep().options);
+    expect(result.failed).toEqual([{ agentId: "agent-1", error: expect.stringMatching(/executions_confirmed_has_fill/) }]);
+    expect(result.orders[0]).toMatchObject({ status: "filled", detail: expect.stringMatching(/not recorded/) });
+    expect(calls.filter((c) => c.op === "rpc").map((c) => c.rpc)).toEqual(["sync_lighter_agent", "apply_agent_hour", "apply_lighter_fill", "sync_lighter_agent"]);
+  });
+
+  it("never sends an hour's orders twice: a run that dies while sending leaves the order pending, and the next tick finds the hour claimed", async () => {
+    const first = fakeDb();
+    const dying = fakeLighter(null, { orderFails: true });
+    const result = await runLighterAgents(first.db, dying.binding, "t", noSleep().options);
+    expect(result.failed).toEqual([{ agentId: "agent-1", error: expect.stringMatching(/invocation ended/) }]);
+    // The order was recorded as pending before it was sent, and nothing marked it otherwise.
+    expect(first.calls.some((c) => c.table === "executions" && c.op === "upsert" && (c.payload as { status: string }).status === "pending")).toBe(true);
+    expect(first.calls.some((c) => c.table === "executions" && c.op === "update")).toBe(false);
+
+    const second = fakeDb({ hourClaimed: true });
+    const retry = fakeLighter();
+    expect((await runLighterAgents(second.db, retry.binding, "t", noSleep().options)).orders).toEqual([]);
+    expect(retry.requests.map((r) => r.path)).toEqual(["/account"]);
   });
 
   it("pauses the agent instead of trading when Lighter shows a position Zolva did not record", async () => {

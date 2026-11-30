@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkFill, clientOrderIndex, drawdownPause, engineStateFromLighter, lighterOrderFor, limitPortfolioOrder, marginFractionFor, parseAccount, parseMarket, planOrder, reconcile, type LighterMarket } from "./lighter";
+import { attributeFills, checkFill, clientOrderIndex, drawdownPause, engineStateFromLighter, lighterOrderFor, limitPortfolioOrder, marginFractionFor, parseAccount, parseMarket, planOrder, reconcile, type LighterMarket } from "./lighter";
 import { equityAt } from "../engine/engine";
 
 // Trimmed real bodies from api.rh.lighter.xyz on 2026-11-15.
@@ -203,5 +203,43 @@ describe("live Lab portfolio on Lighter", () => {
     expect(drawdownPause(1000, 760).pause).toBe(false);
     expect(drawdownPause(1000, 750)).toEqual({ pause: true, drawdown: 0.25 });
     expect(drawdownPause(900, 1000).pause).toBe(false);
+  });
+});
+
+describe("settling an hour's orders from one account read", () => {
+  const sizes = (entries: [string, number][]) => new Map(entries);
+
+  it("settles six opening shorts at once, each from its own market", () => {
+    const orders = ["btc", "eth", "xrp", "sol", "near", "zec"].map((token) => ({ token, side: "sell" as const, plannedBase: 1 }));
+    const after = sizes(orders.map((o) => [o.token, -1]));
+    expect(attributeFills(orders, sizes([]), after)).toEqual(orders.map(() => ({ status: "filled", filledBase: 1 })));
+  });
+
+  it("reports a market that did not move as not filled, and a short fill as partial", () => {
+    const orders = [
+      { token: "btc", side: "sell" as const, plannedBase: 0.000975 },
+      { token: "eth", side: "sell" as const, plannedBase: 0.0287 },
+    ];
+    const result = attributeFills(orders, sizes([]), sizes([["btc", -0.0005]]));
+    expect(result[0]).toEqual({ status: "partial", filledBase: 0.0005 });
+    expect(result[1]).toEqual({ status: "none", filledBase: 0 });
+  });
+
+  it("counts only the change since the hour started, and ignores a move the wrong way", () => {
+    // Already short 0.5; the cover filled 0.2 (size -0.5 -> -0.3).
+    expect(attributeFills([{ token: "sol", side: "buy", plannedBase: 0.2 }], sizes([["sol", -0.5]]), sizes([["sol", -0.3]]))[0]).toMatchObject({ status: "filled" });
+    // A sell that "filled" while the size went up is not a fill.
+    expect(attributeFills([{ token: "sol", side: "sell", plannedBase: 0.2 }], sizes([["sol", 0]]), sizes([["sol", 0.1]]))[0]).toEqual({ status: "none", filledBase: 0 });
+  });
+
+  it("splits one market's change across its orders in the order they were sent, never crediting more than moved", () => {
+    const orders = [
+      { token: "btc", side: "sell" as const, plannedBase: 0.6 },
+      { token: "btc", side: "sell" as const, plannedBase: 0.6 },
+    ];
+    const result = attributeFills(orders, sizes([["btc", 0]]), sizes([["btc", -1]]));
+    expect(result[0]).toEqual({ status: "filled", filledBase: 0.6 });
+    expect(result[1].status).toBe("partial");
+    expect(result[1].filledBase).toBeCloseTo(0.4, 12);
   });
 });

@@ -3,9 +3,12 @@
  * The main site's hourly tick calls it through a Cloudflare Service Binding; it has no public route.
  *
  * Routes (all need the x-internal-token header):
- *   POST /order     { accountIndex, marketId, side, usd? | base?, reduceOnly, maxSlippageBps }
+ *   POST /order     { accountIndex, marketId, side, usd? | base?, reduceOnly, maxSlippageBps, wait? }
  *                    signs one market order (immediate or cancel), sends it, then confirms the fill
  *                    from the account's position (Lighter's sendTx only says "accepted").
+ *                    wait: false returns "sent" as soon as Lighter accepts it, without looking for the
+ *                    fill: the hourly runner sends every order first and checks the fills once after
+ *                    (waiting up to 12 s per order cut its run short on 2026-11-30).
  *   POST /leverage  { accountIndex, marketId, leverage } sets isolated margin at that leverage (1x first).
  *   GET  /account?index=…  positions and collateral (also works while trading is switched off).
  *
@@ -105,9 +108,13 @@ async function placeOrder(env: LighterEnv, deps: Deps, accountIndex: number, key
   const plan = planOrder(order, market);
   if (!plan.ok) return json({ status: "skipped", detail: plan.reason });
 
-  const before = await readAccount(env, deps, accountIndex);
-  if (!before) return json({ status: "rejected", detail: "account not found" }, 422);
-  const sizeBefore = positionSize(before, order.marketId);
+  const wait = body.wait !== false;
+  let sizeBefore = 0;
+  if (wait) {
+    const before = await readAccount(env, deps, accountIndex);
+    if (!before) return json({ status: "rejected", detail: "account not found" }, 422);
+    sizeBefore = positionSize(before, order.marketId);
+  }
 
   const nonce = await nextNonce(env, deps, accountIndex, key.apiKeyIndex);
   const signed = await deps.signer.signOrder(key, accountIndex, {
@@ -121,6 +128,7 @@ async function placeOrder(env: LighterEnv, deps: Deps, accountIndex: number, key
   });
   const sent = await sendTx(env, deps, LIGHTER_TX.createOrder, signed.txInfo);
   if (sent.code !== 200) return json({ status: "rejected", detail: sent.message ?? `code ${sent.code}`, txHash: signed.txHash });
+  if (!wait) return json({ status: "sent", plannedBase: plan.base, worstPrice: plan.worstPrice, txHash: sent.tx_hash ?? signed.txHash });
 
   for (let attempt = 0; attempt < CONFIRM_TRIES; attempt++) {
     await deps.sleep(CONFIRM_WAIT_MS);

@@ -4,7 +4,18 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { planAgentHours, type AgentRow, type PositionRow } from "../agents/plan.ts";
 import { getMarket, RUNNER_MARKET_HOURS } from "../data/market.ts";
-import { drawdownPause, engineStateFromLighter, lighterOrderFor, limitPortfolioOrder, parseAccount, reconcile, type EnginePositionRow, type LighterAccount } from "./lighter.ts";
+import {
+  attributeFills,
+  drawdownPause,
+  engineStateFromLighter,
+  lighterOrderFor,
+  limitPortfolioOrder,
+  parseAccount,
+  reconcile,
+  type EnginePositionRow,
+  type FillCheck,
+  type LighterAccount,
+} from "./lighter.ts";
 
 /**
  * Real money perps on Lighter RH (owner only, docs/plan-actions-perps-live.md step P). Runs every live
@@ -17,6 +28,12 @@ import { drawdownPause, engineStateFromLighter, lighterOrderFor, limitPortfolioO
  *
  * Off unless live_settings.enabled is true AND the LIGHTER service binding and its token are set;
  * zolva-lighter has its own switch (LIGHTER_ENABLED) on top.
+ *
+ * Orders are sent without waiting for each fill (wait: false), then the account is read once and the
+ * fills are settled from it. Waiting up to 12 s per order ended the first live hour (2026-11-30)
+ * after one of six orders. Every order is recorded as "pending" before it is sent, and an hour is
+ * claimed once (apply_agent_hour), so a run that dies halfway never sends an order twice: the next
+ * hour's reconcile sees what Lighter really holds.
  */
 
 /** The zolva-lighter Worker, through a Cloudflare service binding. */
@@ -29,7 +46,11 @@ export type PerpsLiveResult = {
   orders: { agentId: string; token: string; side: string; status: string; detail: string }[];
   paused: { agentId: string; reason: string }[];
   failed: { agentId: string; error: string }[];
+  /** Wall time of the whole run, so the tick log shows how close it gets to Cloudflare's limits. */
+  durationMs?: number;
 };
+
+export type RunnerOptions = { sleep?: (ms: number) => Promise<void>; now?: () => number };
 
 type Settings = { enabled: boolean; daily_volume_usd: number; max_slippage_bps: number };
 type LighterAgent = AgentRow & { owner: string; lighter_account_index: number };
@@ -38,8 +59,18 @@ type Fill = { token_address: string; side: "buy" | "sell" | "short" | "cover"; q
 
 const HOUR = 3600;
 const INTERNAL = "https://zolva-lighter.internal";
+/** After sending an hour's orders: look for their fills up to 4 times, 1.5 s apart (6 s for all, not per order). */
+const SETTLE_TRIES = 4;
+const SETTLE_WAIT_MS = 1500;
 
-export async function runLighterAgents(db: SupabaseClient, lighter: LighterBinding | null, internalToken: string | null): Promise<PerpsLiveResult> {
+export async function runLighterAgents(db: SupabaseClient, lighter: LighterBinding | null, internalToken: string | null, options: RunnerOptions = {}): Promise<PerpsLiveResult> {
+  const now = options.now ?? Date.now;
+  const started = now();
+  const result = await runAll(db, lighter, internalToken, options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))));
+  return { ...result, durationMs: now() - started };
+}
+
+async function runAll(db: SupabaseClient, lighter: LighterBinding | null, internalToken: string | null, sleep: (ms: number) => Promise<void>): Promise<PerpsLiveResult> {
   const result: PerpsLiveResult = { enabled: false, note: null, agents: 0, orders: [], paused: [], failed: [] };
   const { data: settings, error: settingsError } = await db.from("live_settings").select("enabled, daily_volume_usd, max_slippage_bps").eq("id", 1).single<Settings>();
   if (settingsError) throw new Error(`Loading live settings failed: ${settingsError.message}`);
@@ -151,6 +182,8 @@ export async function runLighterAgents(db: SupabaseClient, lighter: LighterBindi
         const token = tokenOfMarket.get(position.marketId);
         if (token) sizes.set(token, position.size);
       }
+      const sizeBefore = new Map(sizes);
+      const sentOrders: { executionId: string; fill: Fill; side: "buy" | "sell"; plannedBase: number; txHash: string | null; resultIndex: number }[] = [];
       for (const fill of fills) {
         const order = lighterOrderFor(fill.side);
         const change = (order.side === "buy" ? 1 : -1) * fill.quantity;
@@ -184,15 +217,55 @@ export async function runLighterAgents(db: SupabaseClient, lighter: LighterBindi
             continue;
           }
         }
-        const outcome = await placeFill(db, call, settings, agent, accountIndex, marketOfToken, hour.ts, sent);
-        if (outcome.status === "filled" || outcome.status === "partial") sizes.set(fill.token_address, (sizes.get(fill.token_address) ?? 0) + (order.side === "buy" ? 1 : -1) * sent.quantity);
+        const { executionId, plannedBase, txHash, ...outcome } = await placeFill(db, call, settings, agent, accountIndex, marketOfToken, hour.ts, sent);
+        // A sent order counts toward the exposure limits right away, as if it filled (the safe side).
+        if (["filled", "partial", "sent"].includes(outcome.status)) sizes.set(fill.token_address, (sizes.get(fill.token_address) ?? 0) + (order.side === "buy" ? 1 : -1) * sent.quantity);
+        if (outcome.status === "sent" && executionId) {
+          sentOrders.push({ executionId, fill: sent, side: order.side, plannedBase: plannedBase ?? sent.quantity, txHash: txHash ?? null, resultIndex: result.orders.length });
+        }
         result.orders.push({ agentId: agent.id, token: symbolOf.get(fill.token_address) ?? fill.token_address, side: fill.side, ...outcome, ...(sent !== fill ? { detail: `${outcome.detail} (cut by the hard limits)` } : {}) });
       }
 
-      // 4. Lighter again: Zolva's positions and cash follow what really happened. The engine's planned
-      // rows go in as "previous", so a new position keeps the stop level the engine set.
+      // 4. Lighter again, once for all of this hour's orders: settle the fills, then Zolva's positions and
+      // cash follow what really happened. The engine's planned rows go in as "previous", so a new
+      // position keeps the stop level the engine set.
       if (fills.length) {
-        const after = await readAccount(accountIndex);
+        let after: LighterAccount | null = null;
+        let settled: FillCheck[] = sentOrders.map(() => ({ status: "none", filledBase: 0 }));
+        if (sentOrders.length) {
+          for (let attempt = 0; attempt < SETTLE_TRIES; attempt++) {
+            await sleep(SETTLE_WAIT_MS);
+            const read = await readAccount(accountIndex);
+            if (!read) continue;
+            after = read;
+            const sizeAfter = new Map<string, number>();
+            for (const position of read.positions) {
+              const token = tokenOfMarket.get(position.marketId);
+              if (token) sizeAfter.set(token, position.size);
+            }
+            settled = attributeFills(sentOrders.map((o) => ({ token: o.fill.token_address, side: o.side, plannedBase: o.plannedBase })), sizeBefore, sizeAfter);
+            if (settled.every((fill) => fill.status === "filled")) break;
+          }
+          for (const [i, order] of sentOrders.entries()) {
+            const fill = settled[i];
+            const line = result.orders[order.resultIndex];
+            if (fill.status === "none") {
+              // Accepted, no fill seen: stays "submitted"; the next hour's reconcile settles it from the account.
+              Object.assign(line, { status: "unconfirmed", detail: "accepted, fill not seen yet" });
+              continue;
+            }
+            const { error } = await db.rpc("apply_lighter_fill", { p_execution_id: order.executionId, p_lighter_tx_hash: order.txHash, p_side: order.fill.side, p_filled_base: fill.filledBase, p_price: order.fill.price });
+            if (error) {
+              // Keep going: the other fills still get recorded, and the sync below follows Lighter anyway.
+              result.failed.push({ agentId: agent.id, error: `Recording the fill failed (tx ${order.txHash}): ${error.message}` });
+              Object.assign(line, { status: fill.status, detail: `filled on Lighter, not recorded: ${error.message.slice(0, 120)}` });
+              continue;
+            }
+            Object.assign(line, { status: fill.status, detail: `${fill.filledBase} of ${order.plannedBase}` });
+          }
+        } else {
+          after = await readAccount(accountIndex);
+        }
         if (after) await sync(db, agent.id, engineStateFromLighter(after, tokenOfMarket, prices, [...hour.positions, ...state.positions], hour.ts, portfolioLeverage));
       }
     } catch (cause) {
@@ -216,7 +289,7 @@ async function placeFill(
   marketOfToken: Map<string, number>,
   decidedTs: string,
   fill: Fill,
-): Promise<{ status: string; detail: string }> {
+): Promise<{ status: string; detail: string; executionId?: string; plannedBase?: number; txHash?: string | null }> {
   const marketId = marketOfToken.get(fill.token_address);
   if (marketId === undefined) return { status: "skipped", detail: "market has no Lighter id" };
   const order = lighterOrderFor(fill.side);
@@ -255,9 +328,15 @@ async function placeFill(
     return { status: "cancelled", detail: "daily volume cap" };
   }
 
-  const response = await call("/order", { accountIndex, marketId, side: order.side, base: fill.quantity, reduceOnly: order.reduceOnly, maxSlippageBps: settings.max_slippage_bps });
+  // wait: false: zolva-lighter answers as soon as Lighter accepts the order; the runner settles the fills
+  // of the whole hour with one account read afterwards. (An older zolva-lighter ignores it and waits.)
+  const response = await call("/order", { accountIndex, marketId, side: order.side, base: fill.quantity, reduceOnly: order.reduceOnly, maxSlippageBps: settings.max_slippage_bps, wait: false });
   const status = String(response.status);
   const txHash = typeof response.txHash === "string" ? response.txHash.toLowerCase() : null;
+  if (status === "sent") {
+    await db.from("executions").update({ status: "submitted", lighter_tx_hash: txHash, submitted_at: new Date().toISOString() }).eq("id", executionId);
+    return { status, detail: "sent", executionId, plannedBase: Number(response.plannedBase) || fill.quantity, txHash };
+  }
   if (status === "filled" || status === "partial") {
     const { error } = await db.rpc("apply_lighter_fill", { p_execution_id: executionId, p_lighter_tx_hash: txHash, p_side: fill.side, p_filled_base: Number(response.filledBase), p_price: fill.price });
     if (error) throw new Error(`Recording the fill failed (tx ${txHash}): ${error.message}`);

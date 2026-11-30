@@ -82,8 +82,9 @@ export async function runLiveAgents(db: SupabaseClient): Promise<LiveResult> {
   const agentOf = new Map((agents as LiveAgent[]).map((agent) => [agent.id, agent]));
   result.agents = agents.length;
 
-  // 1. Finish what a crashed tick left behind.
-  const { data: open } = await db.from("executions").select("id, agent_id, token_address, side, amount_in:amount_in::text, tx_hash, status, created_at").in("status", ["pending", "submitted"]);
+  // 1. Finish what a crashed tick left behind. Spot swaps only: Lighter orders are settled by the perps
+  // runner from the Lighter account (on 2026-11-30 this cancelled a Lighter order that had filled).
+  const { data: open } = await db.from("executions").select("id, agent_id, token_address, side, amount_in:amount_in::text, tx_hash, status, created_at").eq("venue", "uniswap").in("status", ["pending", "submitted"]);
   for (const execution of (open ?? []) as ExecutionRow[]) {
     const agent = agentOf.get(execution.agent_id);
     const wallet = agent && walletOf.get(agent.trading_wallet);

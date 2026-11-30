@@ -38,6 +38,14 @@ const commit = (hash: string) => ({
 
 export const DEVLOG: DevlogEntry[] = [
   {
+    id: "2026-11-30-proof-page-v1",
+    date: "2026-11-30",
+    area: "Agents",
+    title: "A proof page for the Vol Trend portfolio",
+    body: "The Vol Trend Portfolio 2x agent page now links to a proof page: its rules fingerprint, its record next to the backtest it launched on (return, worst drop, and the drop at which the real money twin pauses), and its latest trades. The backtest numbers are fixed figures from our research notes, not recomputed. It only exists for this portfolio so far, because it is the only strategy with a stored backtest. It does not yet check that each live trade matches a replay of the rules, and the fingerprint is not on chain yet.",
+    sources: [commit("39b1d51"), { label: "Research notes", href: "https://github.com/zolvaagent/zolva/blob/main/docs/perps-research.md" }],
+  },
+  {
     id: "2026-11-27-rules-fingerprint",
     date: "2026-11-27",
     area: "Agents",

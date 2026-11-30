@@ -100,6 +100,8 @@ async function main() {
       ...(dev.TRENCH_KEY_SECRET ? { TRENCH_KEY_SECRET: dev.TRENCH_KEY_SECRET } : {}),
       ...(dev.X_API_KEY ? { X_API_KEY: dev.X_API_KEY } : {}),
       ...(dev.TRENCH_NARRATIVE_MODEL ? { TRENCH_NARRATIVE_MODEL: dev.TRENCH_NARRATIVE_MODEL } : {}),
+      // Optional: Octio premium pilot (docs/outreach-octio.md). Without a key the pilot is off.
+      ...(dev.OCTIO_API_KEY ? { OCTIO_API_KEY: dev.OCTIO_API_KEY } : {}),
       // Optional: the premium API over x402 (npm run x402:setup). Closed (503) unless X402_ENABLED is 1.
       ...(dev.X402_PAY_TO && dev.X402_RELAYER_WALLET_ID && dev.X402_RELAYER_ADDRESS
         ? { X402_PAY_TO: dev.X402_PAY_TO, X402_RELAYER_WALLET_ID: dev.X402_RELAYER_WALLET_ID, X402_RELAYER_ADDRESS: dev.X402_RELAYER_ADDRESS, X402_ENABLED: dev.X402_ENABLED ?? "0" }

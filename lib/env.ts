@@ -104,6 +104,10 @@ export const env = {
   get xApiKey(): string | null {
     return optional("X_API_KEY");
   },
+  /** Octio premium pilot key (docs/outreach-octio.md). Null keeps the pilot off; the pilot ends by deleting the secret. */
+  get octioApiKey(): string | null {
+    return optional("OCTIO_API_KEY");
+  },
   /** OpenRouter model for the per-token narrative veto. Default: the cheapest lite model. */
   get trenchNarrativeModel(): string {
     return optional("TRENCH_NARRATIVE_MODEL") ?? "anthropic/claude-haiku-5.5";

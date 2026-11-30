@@ -11,6 +11,7 @@ import { runGuardians } from "@/lib/guardian/runner";
 import { runLighterAgents, type LighterBinding, type PerpsLiveResult } from "@/lib/live/perps-runner";
 import { runLiveAgents, type LiveResult } from "@/lib/live/runner";
 import { hourlyMembershipUpkeep } from "@/lib/membership";
+import { recordOctioPremiums } from "@/lib/octio-record";
 import { ingestLatestCandles } from "@/lib/prices/ingest";
 import { db } from "@/lib/supabase";
 
@@ -33,6 +34,18 @@ export async function POST(request: NextRequest) {
   const startedAt = Date.now();
   const ingest = await ingestLatestCandles(client);
   clearMarketCache();
+  // Octio premium pilot (log only, docs/outreach-octio.md): read in the background after the closes are
+  // stored. waitUntil keeps it from delaying the response, and nothing in it can fail the tick.
+  try {
+    getCloudflareContext().ctx.waitUntil(
+      recordOctioPremiums(client, ingest.snapshotHour).then(
+        (result) => console.log("octio pilot", JSON.stringify(result)),
+        (cause: unknown) => console.error("octio pilot failed", cause instanceof Error ? cause.message : "unknown error"),
+      ),
+    );
+  } catch {
+    // No Cloudflare context (a local run): the pilot is a Worker-only job.
+  }
   // Agents still run if the prices failed: they simply see no new hour.
   const agents = await runActiveAgents(client);
   // Real money agents, after the paper ones. Off unless live_settings.enabled; a failure here

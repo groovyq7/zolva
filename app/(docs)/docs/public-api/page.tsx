@@ -403,6 +403,17 @@ export default function PublicApi() {
       </p>
       <Example path="/consensus" />
 
+      <H2 id="signals">GET /signals/vol-trend</H2>
+      <p>
+        What the Vol Trend rule says now on the 6 Lighter perps of the Vol Trend Portfolio 2x agent, as <code>markets</code> (beta: free and read only for now, and the shape may change). The answer comes from
+        the same engine function and the same parameters as that agent, never from a copy of the rule. Per market, <code>entry</code> is what an agent with no position would do this hour (
+        <code>long</code>, <code>short</code> or <code>none</code>), and <code>held</code> is what the paper twin holds (<code>long</code>, <code>short</code> or <code>cash</code>). The rule only
+        leaves a position below its average, so between the long and short levels <code>entry: none</code> does not mean out. <code>longChecks</code> and <code>shortChecks</code> are the rule&apos;s
+        own conditions this hour: <code>left</code> is the value now, <code>right</code> what it must pass, <code>met</code> whether it did. <code>source.proof</code> links the agent&apos;s{" "}
+        <Link href="/agents/5ae87c74-4d8e-4f6d-86ab-25bdde995dea/proof">proof page</Link>. This is the state of a rule, not advice, and only one strategy family has passed Zolva&apos;s 6 year test.
+      </p>
+      <Example path="/signals/vol-trend" />
+
       <H2 id="keys">API keys and scopes</H2>
       <p>
         Make a key in <Link href="/settings#api-keys">Settings</Link> and send it as <code>Authorization: Bearer zk_...</code>. The secret is shown once; Zolva keeps only its hash. Revoke a key

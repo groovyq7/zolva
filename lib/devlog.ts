@@ -38,6 +38,14 @@ const commit = (hash: string) => ({
 
 export const DEVLOG: DevlogEntry[] = [
   {
+    id: "2026-12-01-compact-answers",
+    date: "2026-12-01",
+    area: "API & MCP",
+    title: "Compact answers for agents that read only the start",
+    body: "Some AI agents read only the first 8,000 characters of a tool answer, and two of ours were longer: the paid backtest (about 13,000 to 42,000 characters for 30 days) and get_agent (over 100,000 for a busy agent). Both now have an optional compact form. The backtest takes compact: true in its body and answers in about 4,000 characters, however many trades it had: the same settings and result, closing trades counted by reason, the newest 10 trades with their reasoning, and equity once a day. get_agent takes compact: true, and GET /agents/{id}/compact returns the same, in about 6,000 characters. Both say how many items were cut. Defaults and the price did not change.",
+    sources: [commit("9c0a0d6"), { label: "/docs/premium-api", href: "https://zolvaagent.app/docs/premium-api#backtest" }],
+  },
+  {
     id: "2026-11-30-mcp-get-signal",
     date: "2026-11-30",
     area: "API & MCP",

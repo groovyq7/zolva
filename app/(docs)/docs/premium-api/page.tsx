@@ -122,6 +122,12 @@ export default function PremiumApi() {
         <li>
           Optional, with defaults: <code>days</code> (30), <code>capital</code> (10000), <code>maxPositionPct</code> (33), <code>stopLossPct</code> (8).
         </li>
+        <li>
+          Optional <code>compact</code> (<code>true</code> or <code>false</code>, default <code>false</code>): a short answer for clients that read only the start of an answer (some AI agents read about
+          8,000 characters). Same <code>settings</code> and <code>result</code>, then <code>exits</code> (closing trades by what closed them: signal, stop_loss, take_profit, max_hold), the newest 10
+          trades with the engine&apos;s reasoning, and the equity once a day. <code>compact</code> at the top says how many trades there were in all. About 4 thousand characters, however many trades.
+          The price is the same.
+        </li>
       </ul>
       <p>
         The answer has <code>result</code> (<code>returnPct</code>, <code>holdReturnPct</code>, <code>edgePts</code>, <code>maxDrawdownPct</code>, <code>winRatePct</code>,{" "}

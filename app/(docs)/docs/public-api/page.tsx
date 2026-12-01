@@ -346,6 +346,14 @@ export default function PublicApi() {
         The API shares the reasons behind every decision of the last 24 hours. The full history stays on each agent&apos;s page.
       </Callout>
 
+      <H2 id="agent-compact">GET /agents/{"{id}"}/compact</H2>
+      <p>
+        The same agent, cut short for clients that read only the start of an answer (some AI agents read about 8,000 characters): the agent and its settings, the fingerprint hash, positions, the newest 5
+        trades and 5 decisions with their reasons, and equity once a day. <code>compact</code> at the top says how many trades and decisions there were in all, so a reader knows the lists were cut. About 6
+        thousand characters instead of over 100 thousand for a busy agent. The MCP tool <code>get_agent</code> returns the same with <code>compact: true</code>.
+      </p>
+      <Example path="/agents/ae0581f0-e99b-4d80-abf0-fd98fff11c78/compact" />
+
       <H2 id="verify">GET /agents/{"{id}"}/verify</H2>
       <p>
         Checks one published paper agent against Zolva&apos;s open source engine. Every hour the agent ran is replayed with <code>runHour</code> on the same cleaned hourly closes and funding, with its AI

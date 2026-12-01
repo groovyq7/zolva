@@ -75,6 +75,8 @@ export function scanMarkets(market: MarketData) {
 export const BACKTEST_STRATEGIES = ["momentum", "mean_reversion", "custom"] as const;
 export const BACKTEST_MAX_MARKETS = 3;
 export const BACKTEST_MAX_DAYS = 30;
+/** Trades kept in the compact answer: the newest ones. */
+export const COMPACT_TRADES = 10;
 
 export type BacktestRequest = {
   strategy: (typeof BACKTEST_STRATEGIES)[number];
@@ -85,6 +87,8 @@ export type BacktestRequest = {
   maxPositionPct: number;
   stopLossPct: number;
   days: number;
+  /** Answer in a short form (lib/x402/premium.ts runBacktest) for clients that read only the start of a tool answer. */
+  compact: boolean;
 };
 
 const numberIn = (value: unknown, min: number, max: number, fallback: number): number | null => {
@@ -133,8 +137,11 @@ export function parseBacktestRequest(body: unknown, market: MarketData): { reque
   if (stopLossPct === null) errors.push("stopLossPct must be a number from 2 to 25");
   if (days === null || !Number.isInteger(days)) errors.push(`days must be a whole number from 1 to ${BACKTEST_MAX_DAYS}`);
 
+  const compact = input.compact === undefined ? false : input.compact;
+  if (typeof compact !== "boolean") errors.push("compact must be true or false");
+
   if (errors.length) return { request: null, errors };
-  return { request: { strategy, rules, tokens, capital: capital!, maxPositionPct: maxPositionPct!, stopLossPct: stopLossPct!, days: days! }, errors: [] };
+  return { request: { strategy, rules, tokens, capital: capital!, maxPositionPct: maxPositionPct!, stopLossPct: stopLossPct!, days: days!, compact: compact as boolean }, errors: [] };
 }
 
 /** Replays the request on the market's last `days` and compares it with holding the same markets. */
@@ -151,40 +158,67 @@ export function runBacktest(request: BacktestRequest, market: MarketData) {
   // The engine's reason for each fill, from that hour's decision on the token.
   const reasonOf = new Map(result.runs.flatMap((run) => run.decisions.map((decision) => [`${run.index}|${decision.token}`, decision.reasoning] as const)));
 
+  const trades = result.fills.map((fill) => ({
+    at: iso(times[fill.index]),
+    market: symbolOf.get(fill.token) ?? fill.token,
+    side: fill.side,
+    price: round(fill.price, 6),
+    reason: fill.reason,
+    reasoning: reasonOf.get(`${fill.index}|${fill.token}`) ?? null,
+  }));
+  const equityPoint = (run: (typeof result.runs)[number], i: number) => [iso(times[run.index]), round(run.equity, 2), round(hold.curve[i] ?? request.capital, 2)] as const;
+  const costs = "Every trade pays 0.5% for fees and slippage, as on the leaderboard. Paper results; past results do not predict future ones.";
+  const settings = {
+    strategy: request.strategy,
+    rules: request.rules,
+    markets: tokens.map((token) => token.symbol),
+    capital: request.capital,
+    maxPositionPct: request.maxPositionPct,
+    stopLossPct: request.stopLossPct,
+    lookbackHours: request.rules ? rulesLookback(request.rules) : 48,
+  };
+  const summary = {
+    finalEquity: round(result.finalEquity, 2),
+    returnPct: round(result.returnPct, 2),
+    holdReturnPct: round(hold.returnPct, 2),
+    /** Return minus holding the same markets, in percentage points. */
+    edgePts: round(result.returnPct - hold.returnPct, 2),
+    maxDrawdownPct: round(result.maxDrawdownPct, 2),
+    winRatePct: result.winRatePct === null ? null : round(result.winRatePct, 1),
+    roundTrips: result.roundTrips,
+  };
+
+  if (request.compact) {
+    // Short form for clients that read only the start of an answer (about 8,000 characters): the same
+    // numbers, the most important first, then how the trades ended, the latest trades and a daily curve.
+    const exits: Record<string, number> = {};
+    for (const fill of result.fills) if (fill.side === "sell" || fill.side === "cover") exits[fill.reason] = (exits[fill.reason] ?? 0) + 1;
+    const latest = trades.slice(-COMPACT_TRADES);
+    const daily = result.runs.map(equityPoint).filter((_, i, list) => i % 24 === 0 || i === list.length - 1);
+    return {
+      compact: { note: "Short form. Leave out `compact` for every trade and the equity every 4 hours.", tradesShown: latest.length, tradesTotal: trades.length, equityEveryHours: 24 },
+      from: iso(times[fromIndex]),
+      to: iso(times[market.hours - 1]),
+      settings,
+      result: summary,
+      /** Closing trades by the reason that closed them. */
+      exits,
+      /** The newest trades, oldest first. */
+      trades: latest,
+      /** Equity once a day: [time, agent, holding]. */
+      equity: daily,
+      costs,
+    };
+  }
+
   return {
     from: iso(times[fromIndex]),
     to: iso(times[market.hours - 1]),
-    settings: {
-      strategy: request.strategy,
-      rules: request.rules,
-      markets: tokens.map((token) => token.symbol),
-      capital: request.capital,
-      maxPositionPct: request.maxPositionPct,
-      stopLossPct: request.stopLossPct,
-      lookbackHours: request.rules ? rulesLookback(request.rules) : 48,
-    },
-    result: {
-      finalEquity: round(result.finalEquity, 2),
-      returnPct: round(result.returnPct, 2),
-      holdReturnPct: round(hold.returnPct, 2),
-      /** Return minus holding the same markets, in percentage points. */
-      edgePts: round(result.returnPct - hold.returnPct, 2),
-      maxDrawdownPct: round(result.maxDrawdownPct, 2),
-      winRatePct: result.winRatePct === null ? null : round(result.winRatePct, 1),
-      roundTrips: result.roundTrips,
-    },
-    trades: result.fills.map((fill) => ({
-      at: iso(times[fill.index]),
-      market: symbolOf.get(fill.token) ?? fill.token,
-      side: fill.side,
-      price: round(fill.price, 6),
-      reason: fill.reason,
-      reasoning: reasonOf.get(`${fill.index}|${fill.token}`) ?? null,
-    })),
+    settings,
+    result: summary,
+    trades,
     /** Equity every 4 hours: [time, agent, holding]. */
-    equity: result.runs
-      .map((run, i) => [iso(times[run.index]), round(run.equity, 2), round(hold.curve[i] ?? request.capital, 2)] as const)
-      .filter((_, i, list) => i % 4 === 0 || i === list.length - 1),
-    costs: "Every trade pays 0.5% for fees and slippage, as on the leaderboard. Paper results; past results do not predict future ones.",
+    equity: result.runs.map(equityPoint).filter((_, i, list) => i % 4 === 0 || i === list.length - 1),
+    costs,
   };
 }

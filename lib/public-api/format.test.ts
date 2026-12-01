@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentDetail, AgentSummary } from "../data/agents";
 import type { MarketDetail, MarketRow } from "../data/markets";
 
+import { compactAgentBody } from "./compact";
 import { DECISION_HOURS, EQUITY_HOURS, isPublicAgent, publicAgent, publicAgentDetail, publicMarket, publicMarketDetail, publicTrade } from "./format";
 
 const OWNER = "0x1111111111111111111111111111111111111111";
@@ -211,5 +212,38 @@ describe("publicTrade", () => {
       reason: "signal",
       reasoning: "Spike.",
     });
+  });
+});
+
+describe("compactAgentBody", () => {
+  // Many decisions (6 markets an hour) and 30 trades, like a busy agent, to see what is cut.
+  const busy = detail();
+  busy.trades = Array.from({ length: 30 }, (_, i) => ({ ts: NOW - (i + 1) * HOUR, token: "0xaaa", symbol: "NVDA", side: "buy" as const, quantity: 1, price: 200 + i, costUsd: 1, reason: "signal", txHash: null }));
+  const full = publicAgentDetail(busy, NOW);
+  const compact = compactAgentBody(full);
+
+  it("says what it cut, and how much of each list there was", () => {
+    expect(compact.compact).toMatchObject({ tradesShown: 5, tradesTotal: 30, decisionsShown: 5, decisionsTotal: full.decisions.length, equityEveryHours: 24 });
+    expect(Object.keys(compact)[0]).toBe("compact");
+  });
+
+  it("keeps the newest trades (the full body lists them newest first) and the newest decisions with their reasons", () => {
+    expect(compact.trades).toEqual(full.trades.slice(0, 5));
+    expect(compact.decisions.map((decision) => decision.at)).toEqual(full.decisions.slice(-5).map((decision) => decision.at));
+    for (const decision of compact.decisions) expect(Object.keys(decision).sort()).toEqual(["action", "at", "market", "reasoning"]);
+  });
+
+  it("gives equity once a day ending on the newest hour, and keeps positions, settings and the agent as they were", () => {
+    expect(compact.equity.at(-1)).toEqual(full.equity.at(-1));
+    expect(compact.equity.length).toBe(Math.ceil(full.equity.length / 24));
+    expect(compact.positions).toEqual(full.positions);
+    expect(compact.agent.settings).toEqual(full.agent.settings);
+    expect(compact.agent.howItTrades).toEqual(full.agent.howItTrades);
+  });
+
+  it("is much shorter, and drops only the fingerprint's long input text", () => {
+    expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(full).length / 3);
+    expect(JSON.stringify(compact)).not.toContain('"input"');
+    expect(compact.disclaimer).toBe(full.disclaimer);
   });
 });

@@ -75,3 +75,14 @@ describe("filterSignalMarkets", () => {
     expect(filterSignalMarkets(body, "DOGE-PERP").markets).toEqual([]);
   });
 });
+
+describe("get_agent compact input", () => {
+  it("is an optional boolean, described for a client that reads only the start of an answer", async () => {
+    const { READ_TOOLS } = await import("./tools");
+    const schema = READ_TOOLS.get_agent.inputSchema.compact;
+    expect(schema.safeParse(undefined).success).toBe(true);
+    expect(schema.safeParse(true).success).toBe(true);
+    expect(schema.safeParse("yes").success).toBe(false);
+    expect(schema.description).toContain("8,000");
+  });
+});

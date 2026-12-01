@@ -33,7 +33,10 @@ export const READ_TOOLS = {
   get_agent: {
     title: "Get agent",
     description: `One published agent: settings, hourly value vs holding for 7 days, open positions, latest trades, and every decision of the last ${DECISION_HOURS} hours with its reason.`,
-    inputSchema: { id: z.string().uuid().describe("The agent id from list_agents") },
+    inputSchema: {
+      id: z.string().uuid().describe("The agent id from list_agents"),
+      compact: z.boolean().optional().describe("true for a short answer under about 8,000 characters: the agent, its settings and fingerprint hash, positions, the newest 5 trades and 5 decisions with their reasons, and equity once a day. Use it when you can read only the start of an answer"),
+    },
   },
   list_markets: {
     title: "List markets",

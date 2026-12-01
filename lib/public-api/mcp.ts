@@ -6,6 +6,7 @@ import type { ApiCaller } from "@/lib/api-keys/keys";
 
 import type { ActionDeps } from "./actions";
 import { activityBody, agentBody, agentsBody, consensusAnswer, consensusBody, marketBody, marketsBody, TTL, verifyBody } from "./data";
+import { compactAgentBody } from "./compact";
 import { DISCLAIMER } from "./format";
 import { cachedBody } from "./http";
 import { KEYED_INSTRUCTIONS, registerActionTools } from "./mcp-actions";
@@ -55,9 +56,9 @@ export function createMcpServer(keyed?: { caller: ApiCaller; deps: ActionDeps })
   server.registerTool(
     "get_agent",
     { ...READ_TOOLS.get_agent, annotations: READ_ONLY },
-    async ({ id }) => {
+    async ({ id, compact }) => {
       const body = await cachedBody(`agents/${id.toLowerCase()}`, TTL.agents, () => agentBody(id));
-      return body ? json(body) : notFound("No published agent has this id. Private agents and real money agents are not available.");
+      return body ? json(compact ? compactAgentBody(body) : body) : notFound("No published agent has this id. Private agents and real money agents are not available.");
     },
   );
 

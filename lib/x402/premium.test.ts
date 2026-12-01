@@ -44,7 +44,7 @@ describe("parseBacktestRequest", () => {
   it("accepts symbols or addresses from the allowlist and fills defaults", () => {
     const parsed = parseBacktestRequest({ strategy: "momentum", markets: ["nvda", "0xccc"] }, market);
     expect(parsed.errors).toEqual([]);
-    expect(parsed.request).toEqual({ strategy: "momentum", rules: null, tokens: ["0xaaa", "0xccc"], capital: 10_000, maxPositionPct: 33, stopLossPct: 8, days: 30 });
+    expect(parsed.request).toEqual({ strategy: "momentum", rules: null, tokens: ["0xaaa", "0xccc"], capital: 10_000, maxPositionPct: 33, stopLossPct: 8, days: 30, compact: false });
   });
 
   it("refuses unknown markets, too many markets and out of range settings", () => {
@@ -71,5 +71,47 @@ describe("runBacktest", () => {
       expect(typeof trade.reasoning).toBe("string");
     }
     expect(report.equity.at(-1)![1]).toBeCloseTo(report.result.finalEquity, 1);
+  });
+});
+
+describe("compact backtest", () => {
+  // A short average that the waves cross every day, so there are many trades to cut down.
+  const rules = {
+    entry: { join: "all", conditions: [{ left: { kind: "price" }, op: "above", right: { kind: "sma", hours: 24 } }] },
+    exit: { join: "any", conditions: [{ left: { kind: "price" }, op: "below", right: { kind: "sma", hours: 24 } }] },
+    takeProfitPct: null,
+    maxHoldHours: null,
+  };
+  const body = { strategy: "custom", rules, markets: ["NVDA", "TSLA", "ETH"], days: 30 };
+  const full = runBacktest(parseBacktestRequest(body, market).request!, market);
+  const compact = runBacktest(parseBacktestRequest({ ...body, compact: true }, market).request!, market) as ReturnType<typeof runBacktest> & {
+    compact: { tradesShown: number; tradesTotal: number; equityEveryHours: number };
+    exits: Record<string, number>;
+  };
+
+  it("is off by default, and a non boolean value is refused before any charge", () => {
+    expect(parseBacktestRequest(body, market).request?.compact).toBe(false);
+    expect(parseBacktestRequest({ ...body, compact: "yes" }, market).errors).toEqual(["compact must be true or false"]);
+    expect("compact" in full).toBe(false);
+  });
+
+  it("keeps the same numbers and puts the important keys first", () => {
+    expect(compact.result).toEqual(full.result);
+    expect(compact.settings).toEqual(full.settings);
+    expect(Object.keys(compact).slice(0, 5)).toEqual(["compact", "from", "to", "settings", "result"]);
+  });
+
+  it("keeps the newest trades, says how many were left out, and counts every exit by its reason", () => {
+    expect(full.trades.length).toBeGreaterThan(10);
+    expect(compact.trades).toEqual(full.trades.slice(-10));
+    expect(compact.compact).toMatchObject({ tradesShown: 10, tradesTotal: full.trades.length, equityEveryHours: 24 });
+    const closing = full.trades.filter((trade) => trade.side === "sell" || trade.side === "cover").length;
+    expect(Object.values(compact.exits).reduce((sum, count) => sum + count, 0)).toBe(closing);
+  });
+
+  it("gives the equity once a day, ending on the last hour, and is much shorter", () => {
+    expect(compact.equity.length).toBeLessThan(full.equity.length / 4);
+    expect(compact.equity.at(-1)).toEqual(full.equity.at(-1));
+    expect(JSON.stringify(compact).length).toBeLessThan(JSON.stringify(full).length / 2);
   });
 });

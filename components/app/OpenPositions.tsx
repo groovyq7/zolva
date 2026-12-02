@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { TickerAvatar } from "@/components/ui/TickerAvatar";
 import type { OpenPositions as Data, OpenPosition } from "@/lib/data/open-positions";
 import { dateAt, percent, price, signedUsd, tone, usd } from "@/lib/format";
+import { groupByMarket, type MarketLean } from "@/lib/open-positions-view";
 
 const VENUES = [
   ["all", "All"],
@@ -13,6 +14,12 @@ const VENUES = [
   ["perps", "Perps"],
 ] as const;
 type Venue = (typeof VENUES)[number][0];
+
+const VIEWS = [
+  ["positions", "By position"],
+  ["markets", "By market"],
+] as const;
+type View = (typeof VIEWS)[number][0];
 
 /** "3 h", "2 d" from unix seconds. */
 function heldFor(openedAt: number | null): string {
@@ -25,13 +32,25 @@ function heldFor(openedAt: number | null): string {
 export function OpenPositions({ data }: { data: Data }) {
   const [venue, setVenue] = useState<Venue>("all");
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<View>("positions");
+  // Lab research agents are counted by default; they often run one rule together, so they can be left out.
+  const [includeLab, setIncludeLab] = useState(true);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return data.positions.filter(
-      (position) => (venue === "all" || position.venue === venue) && (!needle || position.agentName.toLowerCase().includes(needle) || position.symbol.toLowerCase().includes(needle)),
+      (position) =>
+        (venue === "all" || position.venue === venue) &&
+        (includeLab || !position.isLab) &&
+        (!needle || position.agentName.toLowerCase().includes(needle) || position.symbol.toLowerCase().includes(needle)),
     );
-  }, [data.positions, venue, query]);
+  }, [data.positions, venue, query, includeLab]);
+  const markets = useMemo(() => groupByMarket(shown), [shown]);
+  // A market row opens that market's positions.
+  const openMarket = (symbol: string) => {
+    setQuery(symbol);
+    setView("positions");
+  };
 
   const holding = new Set(shown.map((position) => position.agentId)).size;
   const total = shown.reduce((sum, position) => sum + position.pnlUsd, 0);
@@ -73,6 +92,17 @@ export function OpenPositions({ data }: { data: Data }) {
             </button>
           ))}
         </div>
+        <div className="tabs" role="radiogroup" aria-label="Group positions">
+          {VIEWS.map(([key, label]) => (
+            <button key={key} className="tab" role="radio" type="button" aria-checked={view === key} onClick={() => setView(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={includeLab} onChange={(event) => setIncludeLab(event.target.checked)} />
+          <span>Include Lab agents</span>
+        </label>
         <label className="directory-search">
           <span className="sr-only">Search agents or markets</span>
           <i className="ph ph-magnifying-glass" aria-hidden="true" />
@@ -80,7 +110,9 @@ export function OpenPositions({ data }: { data: Data }) {
         </label>
       </div>
 
-      {shown.length ? (
+      {shown.length && view === "markets" ? (
+        <MarketTable rows={markets} onOpen={openMarket} />
+      ) : shown.length ? (
         <section className="card" aria-label="Open positions">
           <div className="table-wrap">
             <table className="table open-positions">
@@ -144,5 +176,54 @@ function PositionRow({ position }: { position: OpenPosition }) {
         <span className={`open-positions__pct ${tone(position.pnlPct)}`}>{percent(position.pnlPct)}</span>
       </td>
     </tr>
+  );
+}
+
+/** By market: how many agents hold each market long and short, and how they are doing there. */
+function MarketTable({ rows, onOpen }: { rows: MarketLean[]; onOpen: (symbol: string) => void }) {
+  return (
+    <section className="card" aria-label="Open positions by market">
+      <div className="table-wrap">
+        <table className="table open-positions">
+          <thead>
+            <tr>
+              <th>Market</th>
+              <th className="num">
+                <span className="open-positions__wide">Long · Short</span>
+                <span className="open-positions__narrow" title="Long · Short">L · S</span>
+              </th>
+              <th className="num open-positions__wide">Agents</th>
+              <th className="num">
+                <span className="open-positions__wide">Avg unrealised</span>
+                <span className="open-positions__narrow">Avg P&amp;L</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.symbol}>
+                <td>
+                  <button className="text-link open-positions__market" type="button" onClick={() => onOpen(row.symbol)} aria-label={`Show the ${row.symbol} positions`}>
+                    <TickerAvatar symbol={row.symbol} size={20} />
+                    {row.symbol}
+                  </button>
+                </td>
+                <td className="num">
+                  {row.long} · {row.short}
+                </td>
+                <td className="num muted open-positions__wide">
+                  {row.agents}
+                  {row.lab > 0 && <span className="open-positions__pct">{row.lab} Lab</span>}
+                </td>
+                <td className="num">
+                  <span className={tone(row.avgPnlPct)}>{percent(row.avgPnlPct)}</span>
+                  <span className={`open-positions__pct ${tone(row.pnlUsd)}`}>{signedUsd(row.pnlUsd)} in all</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

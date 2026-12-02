@@ -5866,6 +5866,13 @@ main:focus {
   }
 }
 
+/* Short headers for the same narrow widths (By market view); hidden where the full ones show. */
+@media (min-width: 900px) {
+  .open-positions__narrow {
+    display: none;
+  }
+}
+
 /* Search field with an icon (/agents, the swap token picker). */
 .directory-search {
   position: relative;

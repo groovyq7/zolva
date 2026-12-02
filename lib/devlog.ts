@@ -38,6 +38,14 @@ const commit = (hash: string) => ({
 
 export const DEVLOG: DevlogEntry[] = [
   {
+    id: "2026-12-02-proof-replay-checks",
+    date: "2026-12-02",
+    area: "Real money",
+    title: "Proof pages now check the record against the rules",
+    body: "The proof page of the Vol Trend portfolio now shows a replay check. For the paper twin it is the stored Verify result: all 167 hours replayed with the open source engine match the record, trades and value. For the real money agent it checks two things apart. Orders: since going live on 2026-11-30 03:00 UTC its decisions asked for 11 trades, 6 filled and 5 did not. Those 5 were the first live hour, when a database rule kept fills from being recorded; the same shorts went in at 13:00. Decisions: from now on each hour stores the positions and cash it was decided from, and the page replays it with the same engine function. Earlier hours have no stored state, and the page says so instead of guessing. Values are not compared for real money: Lighter is the record for the account.",
+    sources: [commit("f62c405"), commit("66fb27c"), { label: "Real money proof page", href: "https://zolvaagent.app/agents/5367c640-2be9-43a4-8323-c5c6ddeb33da/proof" }],
+  },
+  {
     id: "2026-12-01-compact-answers",
     date: "2026-12-01",
     area: "API & MCP",

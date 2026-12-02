@@ -38,6 +38,14 @@ const commit = (hash: string) => ({
 
 export const DEVLOG: DevlogEntry[] = [
   {
+    id: "2026-12-02-open-positions-by-market",
+    date: "2026-12-02",
+    area: "Agents",
+    title: "Open positions, by market",
+    body: "The Open positions tab on Activity can now group by market: for each market, how many agents are long and how many are short, how many of them are Zolva Lab research agents, and their average unrealised P&L. It shows which way the agents lean at a glance. Click a market to see its positions. Lab agents are counted by default; untick Include Lab agents to leave them out, since several of them run the same rule and move together.",
+    sources: [commit("8c46e99"), { label: "/activity", href: "https://zolvaagent.app/activity?view=positions" }],
+  },
+  {
     id: "2026-12-02-proof-replay-checks",
     date: "2026-12-02",
     area: "Real money",

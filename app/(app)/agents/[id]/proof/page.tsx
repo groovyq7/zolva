@@ -8,6 +8,7 @@ import { backtestFor, DROP_MARGIN_POINTS, proofOf } from "@/lib/agents/proof";
 import { canViewAgent } from "@/lib/agents/visibility";
 import { getSessionAddress } from "@/lib/auth/session";
 import { getAgentDetail } from "@/lib/data/agents";
+import { loadReplayCheck } from "@/lib/data/proof";
 import { dayAt, percent } from "@/lib/format";
 import { db } from "@/lib/supabase";
 
@@ -33,6 +34,7 @@ export default async function ProofPage({ params }: ProofProps) {
   if (!backtest) notFound();
 
   const proof = proofOf(detail.runs, backtest);
+  const replay = await loadReplayCheck(db(), detail.agent.id, detail.agent.mode === "live");
   const fingerprint = readFingerprint(detail.agent);
   const live = detail.agent.mode === "live";
   const since = detail.runs[0] ? dayAt(detail.runs[0].ts) : null;
@@ -149,7 +151,9 @@ export default async function ProofPage({ params }: ProofProps) {
               </tbody>
             </table>
           )}
-          <p className="strategy-prompt__note">Whether each live trade matches a replay of the rules is not checked here yet.</p>
+          <p className="strategy-prompt__note">
+            <strong>Replay check:</strong> {replay.text}
+          </p>
         </section>
       </div>
     </div>

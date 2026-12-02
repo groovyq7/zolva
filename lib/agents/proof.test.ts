@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { backtestFor, DROP_MARGIN_POINTS, proofOf, VOL_TREND_PORTFOLIO_2X, worstDropPct } from "./proof";
+import { backtestFor, DROP_MARGIN_POINTS, proofOf, replayCheck, VOL_TREND_PORTFOLIO_2X, worstDropPct } from "./proof";
 
 describe("worstDropPct", () => {
   it("is the largest peak to trough fall, not the fall from the start", () => {
@@ -46,5 +46,36 @@ describe("proofOf", () => {
   it("says nothing about a limit when there is no backtest, and copes with no runs", () => {
     expect(proofOf(runs, null)).toMatchObject({ pauseAtPct: null, withinLimit: null });
     expect(proofOf([], null)).toMatchObject({ hours: 0, returnPct: 0, holdReturnPct: 0, liveDropPct: 0 });
+  });
+});
+
+describe("replayCheck", () => {
+  const NOW = Date.parse("2026-12-02T03:00:00Z") / 1000;
+  const verify = { status: "match" as const, hours: 170, hoursDiffering: 0, unverifiableDiffering: 0, checkedAt: "2026-12-02T01:05:00Z" };
+
+  it("says the record matches the replay, with when it was checked", () => {
+    const check = replayCheck(verify, { live: false, nowSeconds: NOW });
+    expect(check.kind).toBe("match");
+    expect(check.text).toContain("all 170 hours match");
+    expect(check.text).toContain("2026-12-02 01:05 UTC");
+  });
+
+  it("says how many hours differ, and mentions older unverifiable hours only when there are any", () => {
+    expect(replayCheck({ ...verify, status: "differs", hoursDiffering: 3 }, { live: false, nowSeconds: NOW })).toMatchObject({ kind: "differs" });
+    expect(replayCheck({ ...verify, status: "differs", hoursDiffering: 3 }, { live: false, nowSeconds: NOW }).text).toContain("3 of 170 hours differ");
+    expect(replayCheck({ ...verify, unverifiableDiffering: 2 }, { live: false, nowSeconds: NOW }).text).toContain("2 older hours");
+    expect(replayCheck(verify, { live: false, nowSeconds: NOW }).text).not.toContain("older hours");
+  });
+
+  it("never shows an old result as current, and handles no result and no history", () => {
+    expect(replayCheck(verify, { live: false, nowSeconds: NOW + 3 * 86400 }).kind).toBe("stale");
+    expect(replayCheck(null, { live: false, nowSeconds: NOW }).kind).toBe("none");
+    expect(replayCheck({ ...verify, status: "no_history", hours: 0 }, { live: false, nowSeconds: NOW }).text).toBe("No hours to replay yet.");
+  });
+
+  it("does not claim a replay for a real money agent", () => {
+    const check = replayCheck(verify, { live: true, nowSeconds: NOW });
+    expect(check.kind).toBe("none");
+    expect(check.text).toContain("not replayed");
   });
 });

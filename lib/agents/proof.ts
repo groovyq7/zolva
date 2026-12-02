@@ -53,6 +53,40 @@ export function worstDropPct(equity: readonly number[]): number {
   return worst;
 }
 
+/** The latest stored "Verify this agent" result (agent_verify_status), as the proof page reads it. */
+export type StoredVerify = {
+  status: "match" | "differs" | "no_history";
+  hours: number;
+  hoursDiffering: number;
+  /** Hours whose look-back predates stored closes (before 2026-11-14) that differ; they do not decide the status. */
+  unverifiableDiffering: number;
+  checkedAt: string;
+};
+
+/** A stored result older than this is shown as out of date rather than as the current state. */
+export const VERIFY_STALE_HOURS = 48;
+
+export type ReplayCheck = { kind: "match" | "differs" | "none" | "stale"; text: string };
+
+/**
+ * One plain sentence on whether the agent's record matches a replay of its rules with the open source engine
+ * (lib/agents/verify.ts, refreshed in rotation by the hourly tick). Paper agents only: real money agents are
+ * not replayed yet, and the sentence says so.
+ */
+export function replayCheck(verify: StoredVerify | null, options: { live: boolean; nowSeconds: number }): ReplayCheck {
+  if (options.live) return { kind: "none", text: "Real money trades are not replayed against the rules here yet; every order is listed on the agent page." };
+  if (!verify) return { kind: "none", text: "Not replayed yet. The hourly check reaches every published agent within about a day." };
+  const checkedSeconds = Date.parse(verify.checkedAt) / 1000;
+  const when = new Date(verify.checkedAt).toISOString().slice(0, 16).replace("T", " ");
+  if (options.nowSeconds - checkedSeconds > VERIFY_STALE_HOURS * 3600) return { kind: "stale", text: `Last replayed ${when} UTC, more than ${VERIFY_STALE_HOURS} hours ago; it is checked again in rotation.` };
+  if (verify.status === "no_history") return { kind: "none", text: "No hours to replay yet." };
+  if (verify.status === "differs") {
+    return { kind: "differs", text: `Replayed ${when} UTC: ${verify.hoursDiffering} of ${verify.hours} hours differ from the record. Verify the agent for the first and last difference.` };
+  }
+  const apart = verify.unverifiableDiffering ? ` ${verify.unverifiableDiffering} older hours could not be checked on the closes the agent saw and are reported apart.` : "";
+  return { kind: "match", text: `Replayed ${when} UTC with the open source engine: all ${verify.hours} hours match the record, trades and value.${apart}` };
+}
+
 export type Proof = {
   hours: number;
   returnPct: number;

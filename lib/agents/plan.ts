@@ -95,6 +95,26 @@ export function agentParams(agent: AgentRow): AgentParams {
   };
 }
 
+/** The engine state from stored cash and position rows (the runner, and the live replay check of a stored start state). */
+export function stateFromRows(cash: number | string, positions: PositionRow[]): AgentState {
+  return {
+    cash: Number(cash),
+    positions: Object.fromEntries(
+      positions.map((position) => [
+        position.token_address,
+        {
+          quantity: Number(position.quantity),
+          entryPrice: Number(position.avg_entry_price),
+          openedAt: position.opened_at ? Date.parse(position.opened_at) / 1000 : undefined,
+          ...(position.side === "short" ? { side: "short" as const } : {}),
+          ...(position.margin != null ? { margin: Number(position.margin) } : {}),
+          ...(position.stop_price != null ? { stopPrice: Number(position.stop_price) } : {}),
+        },
+      ]),
+    ),
+  };
+}
+
 /**
  * @param latestTs  start of the newest hour with prices (unix seconds)
  */
@@ -120,22 +140,7 @@ export function planAgentHours(
     openInterest[address] = market.openInterest?.[address] ?? [];
   }
 
-  let state: AgentState = {
-    cash: Number(agent.cash),
-    positions: Object.fromEntries(
-      positions.map((position) => [
-        position.token_address,
-        {
-          quantity: Number(position.quantity),
-          entryPrice: Number(position.avg_entry_price),
-          openedAt: position.opened_at ? Date.parse(position.opened_at) / 1000 : undefined,
-          ...(position.side === "short" ? { side: "short" as const } : {}),
-          ...(position.margin != null ? { margin: Number(position.margin) } : {}),
-          ...(position.stop_price != null ? { stopPrice: Number(position.stop_price) } : {}),
-        },
-      ]),
-    ),
-  };
+  let state: AgentState = stateFromRows(agent.cash, positions);
 
   const params = agentParams(agent);
   const writes: HourWrite[] = [];

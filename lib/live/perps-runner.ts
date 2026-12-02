@@ -173,6 +173,19 @@ async function runAll(db: SupabaseClient, lighter: LighterBinding | null, intern
       });
       if (writeError) throw new Error(writeError.message);
       if (!written) continue; // another tick owns this hour
+      // The state this hour was decided from, for the proof page's replay check (lib/agents/live-check.ts).
+      // Best effort: a failed write is only logged, never thrown (the catch below would skip this hour's orders)
+      // and never counted as a failure of the tick.
+      try {
+        const { error: snapshotError } = await db
+          .from("agent_runs")
+          .update({ start_state: { cash: state.cash, positions: synced } })
+          .eq("agent_id", agent.id)
+          .eq("ts", hour.ts);
+        if (snapshotError) console.error("perps live: saving the start state failed", snapshotError.message);
+      } catch (cause) {
+        console.error("perps live: saving the start state failed", cause instanceof Error ? cause.message : "unknown error");
+      }
 
       // 3. Orders: whatever reduces risk first (sells and covers), then buys and shorts.
       const fills = [...(hour.trades as Fill[])].sort((a, b) => Number(lighterOrderFor(b.side).reduceOnly) - Number(lighterOrderFor(a.side).reduceOnly));

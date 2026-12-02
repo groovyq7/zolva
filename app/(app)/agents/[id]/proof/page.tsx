@@ -8,7 +8,9 @@ import { backtestFor, DROP_MARGIN_POINTS, proofOf } from "@/lib/agents/proof";
 import { canViewAgent } from "@/lib/agents/visibility";
 import { getSessionAddress } from "@/lib/auth/session";
 import { getAgentDetail } from "@/lib/data/agents";
+import { loadLiveCheck } from "@/lib/data/live-check";
 import { loadReplayCheck } from "@/lib/data/proof";
+import { cachedBody } from "@/lib/public-api/http";
 import { dayAt, percent } from "@/lib/format";
 import { db } from "@/lib/supabase";
 
@@ -35,6 +37,9 @@ export default async function ProofPage({ params }: ProofProps) {
 
   const proof = proofOf(detail.runs, backtest);
   const replay = await loadReplayCheck(db(), detail.agent.id, detail.agent.mode === "live");
+  // Real money agents: decisions and orders replayed since going live. Cached 5 minutes: it loads the agent's
+  // whole live history and the closes behind it.
+  const liveCheck = detail.agent.mode === "live" ? await cachedBody(`proof/live-check/${detail.agent.id}`, 300, () => loadLiveCheck(db(), detail.agent.id)) : null;
   const fingerprint = readFingerprint(detail.agent);
   const live = detail.agent.mode === "live";
   const since = detail.runs[0] ? dayAt(detail.runs[0].ts) : null;
@@ -151,10 +156,39 @@ export default async function ProofPage({ params }: ProofProps) {
               </tbody>
             </table>
           )}
-          <p className="strategy-prompt__note">
-            <strong>Replay check:</strong> {replay.text}
-          </p>
+          {!liveCheck && (
+            <p className="strategy-prompt__note">
+              <strong>Replay check:</strong> {replay.text}
+            </p>
+          )}
         </section>
+
+        {liveCheck && (
+          <section className="rules-summary" aria-labelledby="proof-live-check">
+            <h3 className="rules-summary__title" id="proof-live-check">
+              Real money replay check
+            </h3>
+            <p className="strategy-prompt__note">
+              <strong>Decisions:</strong> {liveCheck.decisions}
+            </p>
+            <p className="strategy-prompt__note">
+              <strong>Orders:</strong> {liveCheck.orders}
+            </p>
+            {liveCheck.differences.length > 0 && (
+              <ul className="strategy-prompt__note">
+                {liveCheck.differences.map((difference) => (
+                  <li key={`${difference.at}-${difference.text}`}>
+                    {new Date(difference.at * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC: {difference.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="strategy-prompt__note">
+              Each hour is replayed with the same engine function the agent runs, from the positions and cash it synced from Lighter before deciding. Values are not compared: real fills
+              differ from the engine&apos;s prices, and Lighter is the record for the account. Checked again every 5 minutes at most.
+            </p>
+          </section>
+        )}
       </div>
     </div>
   );

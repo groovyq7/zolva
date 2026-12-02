@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { agentParams, type AgentRow } from "@/lib/agents/plan";
 import { anchorsFromRecord, verifyAgent, type HourWindow, type VerifyResult } from "@/lib/agents/verify";
-import { paramsLookback, type Decision } from "@/lib/engine/engine";
+import { paramsLookback, type AgentParams, type Decision } from "@/lib/engine/engine";
 import { buildCloseSeries, HOUR_SECONDS, OUTLIER_WINDOW } from "@/lib/engine/series";
 
 import { allRows } from "./paged";
@@ -45,29 +45,9 @@ export async function loadAndVerifyAgent(db: SupabaseClient, id: string): Promis
     return { ...base, ...empty, priceCorrections: { hours: 0, recent: [] } };
   }
 
-  // History from before the first hour, so the rules' look-back is full on the first replayed hour.
   const first = Date.parse(runs[0].ts) / 1000;
   const last = Date.parse(runs[runs.length - 1].ts) / 1000;
-  const startTs = first - (paramsLookback(params) + 24) * HOUR_SECONDS;
-  const { data: raw, error: closesError } = await db.rpc("candle_closes", { p_from: new Date((startTs - OUTLIER_WINDOW * HOUR_SECONDS) * 1000).toISOString() });
-  if (closesError) throw new Error(`Loading prices failed: ${closesError.message}`);
-  const tokens = new Map((raw as { address: string; candles: [number, number, (number | null)?, (number | null)?][] }[]).map((token) => [token.address, token.candles]));
-
-  const series: Record<string, (number | null)[]> = {};
-  const funding: Record<string, (number | null)[]> = {};
-  const openInterest: Record<string, (number | null)[]> = {};
-  for (const address of agent.token_addresses as string[]) {
-    const candles = tokens.get(address) ?? [];
-    series[address] = buildCloseSeries(
-      candles.map(([time, close]) => ({ time: Number(time), close: Number(close) })),
-      startTs,
-      last,
-    ).closes;
-    const rates = new Map(candles.map(([time, , rate]) => [Number(time), rate == null ? null : Number(rate)]));
-    funding[address] = series[address].map((_, i) => rates.get(startTs + i * HOUR_SECONDS) ?? null);
-    const interest = new Map(candles.map(([time, , , value]) => [Number(time), value == null ? null : Number(value)]));
-    openInterest[address] = series[address].map((_, i) => interest.get(startTs + i * HOUR_SECONDS) ?? null);
-  }
+  const { startTs, series, funding, openInterest } = await loadReplaySeries(db, agent.token_addresses as string[], params, first, last);
 
   // Spot long-only agents are checked hour by hour from the recorded state (see anchorsFromRecord). A preset
   // can short too (spike_fade, bounce_short, dip_fade), so any trade other than a buy or sell rules it out.
@@ -107,4 +87,33 @@ export async function loadAndVerifyAgent(db: SupabaseClient, id: string): Promis
       recent: result.priceCorrections.recent.map(({ at, token, then, now }) => ({ at, market: symbolOf.get(token) ?? token, then, now })),
     },
   };
+}
+
+/**
+ * The cleaned closes, funding and open interest of an agent's markets for a replay of the hours first..last
+ * (unix seconds), starting early enough that the rules' look-back is full on the first hour. Shared by the
+ * paper Verify above and the live replay check (lib/data/live-check.ts).
+ */
+export async function loadReplaySeries(db: SupabaseClient, tokenAddresses: string[], params: AgentParams, first: number, last: number) {
+  const startTs = first - (paramsLookback(params) + 24) * HOUR_SECONDS;
+  const { data: raw, error: closesError } = await db.rpc("candle_closes", { p_from: new Date((startTs - OUTLIER_WINDOW * HOUR_SECONDS) * 1000).toISOString() });
+  if (closesError) throw new Error(`Loading prices failed: ${closesError.message}`);
+  const tokens = new Map((raw as { address: string; candles: [number, number, (number | null)?, (number | null)?][] }[]).map((token) => [token.address, token.candles]));
+
+  const series: Record<string, (number | null)[]> = {};
+  const funding: Record<string, (number | null)[]> = {};
+  const openInterest: Record<string, (number | null)[]> = {};
+  for (const address of tokenAddresses) {
+    const candles = tokens.get(address) ?? [];
+    series[address] = buildCloseSeries(
+      candles.map(([time, close]) => ({ time: Number(time), close: Number(close) })),
+      startTs,
+      last,
+    ).closes;
+    const rates = new Map(candles.map(([time, , rate]) => [Number(time), rate == null ? null : Number(rate)]));
+    funding[address] = series[address].map((_, i) => rates.get(startTs + i * HOUR_SECONDS) ?? null);
+    const interest = new Map(candles.map(([time, , , value]) => [Number(time), value == null ? null : Number(value)]));
+    openInterest[address] = series[address].map((_, i) => interest.get(startTs + i * HOUR_SECONDS) ?? null);
+  }
+  return { startTs, series, funding, openInterest };
 }

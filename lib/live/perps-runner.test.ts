@@ -36,9 +36,10 @@ const AGENT = {
 type Call = { table?: string; op: string; payload?: unknown; filters: string[]; rpc?: string; args?: unknown };
 
 /** A tiny stand-in for the Supabase client: answers by table and records every write. */
-function fakeDb(options: { enabled?: boolean; positions?: unknown[]; hourClaimed?: boolean; fillError?: string } = {}) {
+function fakeDb(options: { enabled?: boolean; positions?: unknown[]; hourClaimed?: boolean; fillError?: string; snapshotFails?: "error" | "throw" } = {}) {
   const calls: Call[] = [];
-  const answer = (call: Call): { data: unknown; error: null } => {
+  const answer = (call: Call): { data: unknown; error: { message: string } | null } => {
+    if (call.table === "agent_runs" && call.op === "update" && options.snapshotFails === "error") return { data: null, error: { message: "column start_state does not exist" } };
     if (call.table === "live_settings") return { data: { enabled: options.enabled ?? true, daily_volume_usd: 300, max_slippage_bps: 50 }, error: null };
     if (call.table === "agents" && call.op === "select") return { data: [AGENT], error: null };
     if (call.table === "tokens") return { data: [{ address: "lighter:3", symbol: "SOL-PERP", lighter_market_id: 3 }], error: null };
@@ -59,7 +60,11 @@ function fakeDb(options: { enabled?: boolean; positions?: unknown[]; hourClaimed
       single: () => (calls.push(call), Promise.resolve(answer(call))),
       upsert: (payload: unknown) => ((call.op = "upsert"), (call.payload = payload), builder),
       update: (payload: unknown) => ((call.op = "update"), (call.payload = payload), builder),
-      then: (resolve: (value: unknown) => void) => (calls.push(call), resolve(answer(call))),
+      then: (resolve: (value: unknown) => void, reject: (reason: unknown) => void) => {
+        calls.push(call);
+        if (call.table === "agent_runs" && call.op === "update" && options.snapshotFails === "throw") return reject(new Error("network down"));
+        return resolve(answer(call));
+      },
     };
     return builder;
   };
@@ -207,6 +212,31 @@ describe("perps live runner (Lighter)", () => {
       expect(requests).toEqual([]);
     } finally {
       AGENT.last_run_ts = new Date(1_001 * 3600 * 1000).toISOString();
+    }
+  });
+});
+
+describe("perps live runner: the hour's start state for the replay check", () => {
+  it("saves the state the hour was decided from on that hour's run, after claiming the hour and before the orders", async () => {
+    const { db, calls } = fakeDb();
+    const { binding } = fakeLighter();
+    await runLighterAgents(db, binding, "t", noSleep().options);
+    const index = calls.findIndex((c) => c.table === "agent_runs" && c.op === "update");
+    expect(index).toBeGreaterThan(calls.findIndex((c) => c.rpc === "apply_agent_hour"));
+    expect(index).toBeLessThan(calls.findIndex((c) => c.table === "executions" && c.op === "upsert"));
+    const snapshot = calls[index];
+    expect(snapshot.filters).toEqual(["agent_id=agent-1", `ts=${new Date(1_002 * 3600 * 1000).toISOString()}`]);
+    expect(snapshot.payload).toEqual({ start_state: { cash: 50, positions: [] } });
+  });
+
+  it("still sends the hour's orders, and reports no failure, when saving the start state fails or throws", async () => {
+    for (const snapshotFails of ["error", "throw"] as const) {
+      const { db } = fakeDb({ snapshotFails });
+      const { binding, requests } = fakeLighter();
+      const result = await runLighterAgents(db, binding, "t", noSleep().options);
+      expect(result.failed).toEqual([]);
+      expect(result.orders).toEqual([{ agentId: "agent-1", token: "SOL-PERP", side: "buy", status: "filled", detail: expect.any(String) }]);
+      expect(requests.filter((r) => r.path === "/order")).toHaveLength(1);
     }
   });
 });

@@ -8,6 +8,7 @@ import { backtestFor, DROP_MARGIN_POINTS, proofOf } from "@/lib/agents/proof";
 import { canViewAgent } from "@/lib/agents/visibility";
 import { getSessionAddress } from "@/lib/auth/session";
 import { getAgentDetail } from "@/lib/data/agents";
+import { ProofBadges } from "@/components/app/ProofBadges";
 import { loadLiveCheck } from "@/lib/data/live-check";
 import { loadReplayCheck } from "@/lib/data/proof";
 import { cachedBody } from "@/lib/public-api/http";
@@ -54,6 +55,9 @@ export default async function ProofPage({ params }: ProofProps) {
           <h1 className="page__title" style={{ marginTop: "var(--space-100)" }}>
             Proof
           </h1>
+          <div className="agent-head__meta">
+            <ProofBadges tested={detail.summary.tested} verified={liveCheck?.verified ?? null} />
+          </div>
           <p className="muted">
             {live ? "Real money" : "Paper"} record next to the backtest it was launched on{since ? `, since ${since}` : ""}. Nothing here is a promise.
           </p>

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { runHour, type AgentParams, type Decision } from "../engine/engine";
 import { VOL_TREND_1200_LS } from "./house";
-import { checkLive, describeLiveCheck, type LiveRun } from "./live-check";
-import { stateFromRows } from "./plan";
+import { checkLive, describeLiveCheck, verifiedLive, type LiveRun } from "./live-check";
+import { stateFromRows, type PositionRow } from "./plan";
 
 const HOURS = 1400;
 const START = 1_790_000_000 - (1_790_000_000 % 3600);
@@ -23,7 +23,7 @@ const series = { a: falling(100), b: falling(50) };
 const funding = { a: series.a.map(() => 0.00001), b: series.b.map(() => 0.00001) };
 const input = { params, series, funding, startTs: START };
 const ts = (index: number) => START + index * 3600;
-const flat = { cash: 500, positions: [] };
+const flat: { cash: number; positions: PositionRow[] } = { cash: 500, positions: [] };
 
 /** What runHour really decides for an hour from a state: the record a correct runner would write. */
 function decided(index: number, state = flat): Decision[] {
@@ -103,5 +103,39 @@ describe("describeLiveCheck", () => {
     expect(describeLiveCheck(check, since).decisions).toBe("1 of 1 hours replayed from the state they were decided from match the rules.");
     const quiet = checkLive({ ...input, runs: [{ ts: ts(HOURS - 2), decisions: holds, startState: null }], trades: [] });
     expect(describeLiveCheck(quiet, since).orders).toBe("Since 2026-11-30 03:00 UTC no decision asked for a trade.");
+  });
+});
+
+describe("verifiedLive", () => {
+  const index = HOURS - 2;
+  const hours = (count: number, startState: LiveRun["startState"] = flat): LiveRun[] =>
+    Array.from({ length: count }, (_, i) => ({ ts: ts(index - count + 1 + i), decisions: decided(index - count + 1 + i, startState ?? flat), startState }));
+  const fills = (runs: LiveRun[]) => runs.flatMap((run) => run.decisions.filter((d) => d.action !== "hold").map((d) => ({ ts: run.ts, token: d.token, side: d.action })));
+
+  it("needs a full day of checked hours, every decision matching and every asked trade filled", () => {
+    const day = hours(24);
+    const result = verifiedLive(checkLive({ ...input, runs: day, trades: fills(day) }));
+    expect(result).toEqual({ ok: true, since: day[0].ts, hours: 24 });
+    const short = hours(23);
+    expect(verifiedLive(checkLive({ ...input, runs: short, trades: fills(short) })).ok).toBe(false);
+  });
+
+  it("is not verified when a checked hour's decision differs or its order did not fill", () => {
+    const day = hours(24);
+    const tampered = day.map((run, i) => (i === 5 ? { ...run, decisions: run.decisions.map((d) => ({ ...d, action: "hold" as const })) } : run));
+    expect(verifiedLive(checkLive({ ...input, runs: tampered, trades: fills(day) })).ok).toBe(false);
+    expect(verifiedLive(checkLive({ ...input, runs: day, trades: fills(day).slice(1) })).ok).toBe(false);
+  });
+
+  it("does not hold an order problem from before the checked window against it", () => {
+    const before: LiveRun = { ts: ts(index - 30), decisions: decided(index - 30), startState: null };
+    const day = hours(24);
+    const result = verifiedLive(checkLive({ ...input, runs: [before, ...day], trades: fills(day) }));
+    expect(result.ok).toBe(true);
+    expect(checkLive({ ...input, runs: [before, ...day], trades: fills(day) }).orders.missing).toBeGreaterThan(0);
+  });
+
+  it("is never verified without a stored start state", () => {
+    expect(verifiedLive(checkLive({ ...input, runs: hours(30, null), trades: [] }))).toEqual({ ok: false, since: null, hours: 0 });
   });
 });

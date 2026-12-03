@@ -8,6 +8,8 @@ import { agentParams } from "@/lib/agents/plan";
 import { canViewAgent } from "@/lib/agents/visibility";
 import { getSessionAddress, LOGIN_METHOD_COOKIE } from "@/lib/auth/session";
 import { getAgentDetail } from "@/lib/data/agents";
+import { loadLiveCheck } from "@/lib/data/live-check";
+import { cachedBody } from "@/lib/public-api/http";
 import { palisecLinkStatus } from "@/lib/data/palisec";
 import { loadLedger } from "@/lib/data/ledger";
 import { getCredits } from "@/lib/data/credits";
@@ -74,10 +76,12 @@ export default async function AgentPage({ params }: PageProps<"/agents/[id]">) {
 
   const isOwner = address === detail.agent.owner;
   const palisec = detail.agent.mode === "paper" ? detail.agent.palisec_account : null;
-  const [credits, ledger, palisecLink] = await Promise.all([
+  const [credits, ledger, palisecLink, liveCheck] = await Promise.all([
     isOwner && address ? getCredits(client, address) : Promise.resolve(null),
     loadLedger(client, detail, prices),
     palisec ? palisecLinkStatus(palisec, detail.agent.id) : Promise.resolve(null),
+    // Real money agents: the replay check behind the Verified live badge (the proof page shares the cache).
+    detail.agent.mode === "live" ? cachedBody(`proof/live-check/${detail.agent.id}`, 300, () => loadLiveCheck(client, detail.agent.id)) : Promise.resolve(null),
   ]);
   // Display only: how to sign a manual sale on a live agent (Privy window or browser wallet).
   const method = (await cookies()).get(LOGIN_METHOD_COOKIE)?.value;
@@ -89,5 +93,5 @@ export default async function AgentPage({ params }: PageProps<"/agents/[id]">) {
   });
   // The creator's prompt reaches the browser only for the owner, or while the agent is published.
   const shown = isOwner || detail.agent.published_at ? detail : { ...detail, agent: { ...detail.agent, strategy_prompt: null } };
-  return <AgentView detail={shown} isOwner={isOwner} ledger={ledger} credits={credits} prices={prices} preview={preview} symbols={symbols} howItTrades={howItTrades} loginMethod={loginMethod} palisecLink={palisecLink} fingerprint={readFingerprint(detail.agent)} />;
+  return <AgentView detail={shown} isOwner={isOwner} ledger={ledger} credits={credits} prices={prices} preview={preview} symbols={symbols} howItTrades={howItTrades} loginMethod={loginMethod} palisecLink={palisecLink} fingerprint={readFingerprint(detail.agent)} verifiedLive={liveCheck?.verified ?? null} />;
 }

@@ -23,8 +23,10 @@ import { aiModel, formatCredits } from "@/lib/ai/models";
 import type { Decision } from "@/lib/engine/engine";
 import { explainDecision, type Explanation } from "@/lib/engine/explain";
 import { agentParams } from "@/lib/agents/plan";
+import type { VerifiedLive } from "@/lib/agents/live-check";
 import { backtestFor } from "@/lib/agents/proof";
 import type { Rules } from "@/lib/engine/rules";
+import { ProofBadges } from "@/components/app/ProofBadges";
 import { RulesFingerprint } from "@/components/app/RulesFingerprint";
 import { RulesSummary } from "@/components/app/RulesSummary";
 import type { Fingerprint } from "@/lib/agents/fingerprint";
@@ -79,6 +81,8 @@ type Props = {
   palisecLink?: PalisecLinkStatus | null;
   /** The recorded rules fingerprint (lib/agents/fingerprint.ts); null until one is recorded. */
   fingerprint?: Fingerprint | null;
+  /** Real money agents: the Verified live check (lib/agents/live-check.ts); null for paper agents. */
+  verifiedLive?: VerifiedLive | null;
 };
 
 const RANGES = { "7d": 7 * 24, "30d": 30 * 24, all: Infinity } as const;
@@ -112,6 +116,7 @@ export function AgentView({
   loginMethod = null,
   palisecLink = null,
   fingerprint = null,
+  verifiedLive = null,
 }: Props) {
   const router = useRouter();
   const toast = useToast();
@@ -353,6 +358,7 @@ export function AgentView({
             </span>
           )}
           {isLive && <RealMoneyPill />}
+          <ProofBadges tested={summary.tested} verified={verifiedLive} />
           {agent.params.venue === "perps" && (
             <span className="pill pill--accent" title="Paper trades on Lighter perps (Robinhood Chain): 0.05% per trade plus hourly funding, no leverage">
               Perps · paper

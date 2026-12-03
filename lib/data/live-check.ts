@@ -2,14 +2,14 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { checkLive, describeLiveCheck, type LiveCheckSummary, type LiveRun } from "@/lib/agents/live-check";
+import { checkLive, describeLiveCheck, verifiedLive, type LiveCheckSummary, type LiveRun, type VerifiedLive } from "@/lib/agents/live-check";
 import { agentParams, type AgentRow, type PositionRow } from "@/lib/agents/plan";
 import type { Decision } from "@/lib/engine/engine";
 
 import { allRows } from "./paged";
 import { loadReplaySeries } from "./verify";
 
-export type LiveCheckReport = LiveCheckSummary & { liveSince: number };
+export type LiveCheckReport = LiveCheckSummary & { liveSince: number; verified: VerifiedLive };
 
 /**
  * Loads a real money agent's hours since it went live and runs the replay check (lib/agents/live-check.ts).
@@ -41,7 +41,10 @@ export async function loadLiveCheck(db: SupabaseClient, agentId: string): Promis
     db.from("trades").select("ts, token_address, side").eq("agent_id", agentId).gte("ts", liveSinceIso).order("ts").range(from, to),
   );
   const liveSince = Date.parse(liveSinceIso) / 1000;
-  if (!runs.length) return { liveSince, ...describeLiveCheck(checkLive({ params: agentParams(agent as unknown as AgentRow), series: {}, funding: {}, startTs: 0, runs: [], trades: [] }), liveSince) };
+  if (!runs.length) {
+    const empty = checkLive({ params: agentParams(agent as unknown as AgentRow), series: {}, funding: {}, startTs: 0, runs: [], trades: [] });
+    return { liveSince, verified: verifiedLive(empty), ...describeLiveCheck(empty, liveSince) };
+  }
 
   const params = agentParams(agent as unknown as AgentRow);
   const first = Date.parse(runs[0].ts) / 1000;
@@ -60,5 +63,5 @@ export async function loadLiveCheck(db: SupabaseClient, agentId: string): Promis
 
   const { data: symbols } = await db.from("tokens").select("address, symbol").in("address", agent.token_addresses as string[]);
   const symbolOf = new Map(((symbols ?? []) as { address: string; symbol: string }[]).map((token) => [token.address, token.symbol]));
-  return { liveSince, ...describeLiveCheck(check, liveSince, (token) => symbolOf.get(token) ?? token) };
+  return { liveSince, verified: verifiedLive(check), ...describeLiveCheck(check, liveSince, (token) => symbolOf.get(token) ?? token) };
 }

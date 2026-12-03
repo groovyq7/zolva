@@ -350,7 +350,9 @@ export async function getAgentDetail(db: SupabaseClient, id: string): Promise<Ag
   ]);
   for (const result of [stats, runs, trades, positions, usage, orders]) if (result.error) throw new Error(result.error.message);
 
-  const [summary] = await toSummaries(db, [stats.data as StatsRow]);
+  const [listed] = await toSummaries(db, [stats.data as StatsRow]);
+  // Tested or Experiment, as on the Leaderboard, for the badges on the agent and proof pages.
+  const summary = { ...listed, tested: isTested({ strategy: listed.strategy, venue: listed.venue, symbols: listed.tokens.map((token) => token.symbol), params: agent.params as TestedInput["params"] }) };
   return {
     agent: agent as AgentDetail["agent"],
     summary,

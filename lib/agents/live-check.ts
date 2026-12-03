@@ -37,7 +37,8 @@ export type LiveCheckInput = {
 export type HourDifference = { at: number; detail: string };
 
 export type LiveCheck = {
-  decisions: { checked: number; matching: number; notCheckable: number; differences: HourDifference[] };
+  /** since: the first hour with a stored start state (unix seconds), null when there is none. */
+  decisions: { checked: number; matching: number; notCheckable: number; since: number | null; differences: HourDifference[] };
   orders: { hours: number; asked: number; filled: number; missing: number; extra: number; differences: HourDifference[] };
 };
 
@@ -71,7 +72,7 @@ export function checkLive(input: LiveCheckInput): LiveCheck {
     }
   }
 
-  const decisions: LiveCheck["decisions"] = { checked: 0, matching: 0, notCheckable: 0, differences: [] };
+  const decisions: LiveCheck["decisions"] = { checked: 0, matching: 0, notCheckable: 0, since: null, differences: [] };
   const orders: LiveCheck["orders"] = { hours: 0, asked: 0, filled: 0, missing: 0, extra: 0, differences: [] };
   const filledByHour = new Map<number, string[]>();
   for (const trade of input.trades) filledByHour.set(trade.ts, [...(filledByHour.get(trade.ts) ?? []), `${trade.token}:${trade.side}`]);
@@ -89,6 +90,7 @@ export function checkLive(input: LiveCheckInput): LiveCheck {
       const replayActions = replay.decisions.map((decision) => `${decision.token}:${decision.action}`).sort();
       const recordedActions = run.decisions.map((decision) => `${decision.token}:${decision.action}`).sort();
       decisions.checked += 1;
+      decisions.since ??= run.ts;
       if (replayActions.join("|") === recordedActions.join("|")) decisions.matching += 1;
       else decisions.differences.push({ at: run.ts, detail: `replay ${list(asked(replay.decisions))}, recorded ${list(asked(run.decisions))}` });
     }
@@ -132,4 +134,21 @@ export function describeLiveCheck(check: LiveCheck, liveSince: number, name: (to
     .sort((a, b) => b.at - a.at)
     .slice(0, LIVE_DIFFERENCES_SHOWN);
   return { decisions, orders, differences };
+}
+
+/** Hours of matching record a real money agent needs before it is called Verified live: a full day. */
+export const VERIFIED_LIVE_MIN_HOURS = 24;
+
+export type VerifiedLive = { ok: boolean; since: number | null; hours: number };
+
+/**
+ * The "Verified live" badge (docs/zolva-v2-plan.md, Pillar A): over every hour that can be checked (from the
+ * first stored start state on), each decision matches a replay of the rules and every trade a decision asked
+ * for filled, with no fill lacking a decision. At least VERIFIED_LIVE_MIN_HOURS such hours. Order problems
+ * before that window stay on the proof page; they do not count here because no decision there can be checked.
+ */
+export function verifiedLive(check: LiveCheck): VerifiedLive {
+  const { checked, matching, since } = check.decisions;
+  const ordersClean = since !== null && check.orders.differences.every((difference) => difference.at < since);
+  return { ok: checked >= VERIFIED_LIVE_MIN_HOURS && matching === checked && ordersClean, since, hours: checked };
 }

@@ -359,11 +359,17 @@ export function AgentView({
           )}
           {isLive && <RealMoneyPill />}
           <ProofBadges tested={summary.tested} verified={verifiedLive} />
-          {agent.params.venue === "perps" && (
-            <span className="pill pill--accent" title="Paper trades on Lighter perps (Robinhood Chain): 0.05% per trade plus hourly funding, no leverage">
-              Perps · paper
-            </span>
-          )}
+          {agent.params.venue === "perps" &&
+            // A real money perps agent already shows the Real money pill; "paper" would contradict it.
+            (isLive ? (
+              <span className="pill pill--accent" title="Real orders on Lighter perps (Robinhood Chain), with Lighter's fees and hourly funding">
+                Perps
+              </span>
+            ) : (
+              <span className="pill pill--accent" title="Paper trades on Lighter perps (Robinhood Chain): 0.05% per trade plus hourly funding, no leverage">
+                Perps · paper
+              </span>
+            ))}
           {summary.isHouse && <span className="pill">by Zolva</span>}
           {isOwner && !summary.isHouse && (
             <span className="pill">

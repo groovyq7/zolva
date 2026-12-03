@@ -38,6 +38,14 @@ const commit = (hash: string) => ({
 
 export const DEVLOG: DevlogEntry[] = [
   {
+    id: "2026-12-03-verified-live-badge",
+    date: "2026-12-03",
+    area: "Real money",
+    title: "Verified live: the first real money agent earns the badge",
+    body: "Agent pages and proof pages now show badges with fixed meanings. Tested or Experiment is the same rule as on the Leaderboard: Tested only when the settings exactly match a rule that passed Research's 6 year test. Verified live is new and only for real money agents: every hour since its stored start states began matches a replay of its rules, every trade a decision asked for filled, and there is at least a full day of such hours. Vol Trend Portfolio 2x has it, with 25 of 25 hours matching since 2 December. It is still labelled Experiment, because Research's Tested list holds single market rules and this is a six market portfolio. The 5 orders that did not fill in its first live hour stay on its proof page; they came before any hour could be checked.",
+    sources: [commit("6a45dca"), { label: "Real money proof page", href: "https://zolvaagent.app/agents/5367c640-2be9-43a4-8323-c5c6ddeb33da/proof" }],
+  },
+  {
     id: "2026-12-02-open-positions-by-market",
     date: "2026-12-02",
     area: "Agents",

@@ -112,3 +112,11 @@ Open: try TensorGrid media for the next video (X session); see their live receip
 - Correction: the owner means **23:00 UTC Dec 11** (= 06:00 WIB Dec 12), not 16:00 UTC. The last paragraph of v3 becomes:
 > If anything in the text doesn't sit right, tell us and we'll change it. For timing, would 23:00 UTC today work for you? If another time suits you better, just say and we'll go with that.
 - Final: the owner means 23:00 **WIB** Dec 11, written in UTC as **16:00 UTC Dec 11**. Use the 16:00 UTC paragraph, plus the video line "We also made a short video for it ... (attached)".
+
+## 2026-12-11 TensorGrid answer (18:52 WIB)
+- v3 was sent with the video. Their reply: "we are going to have a wild card around that time so it is better to announce on sunday and deliver on Monday" and "we start monday around 2-3PM UTC with zolva integration".
+- So 16:00 UTC today is off. Announce **Sunday Dec 13**; their side starts **Monday Dec 14, 14:00-15:00 UTC** (21:00-22:00 WIB).
+- Open points: what time on Sunday, and whether our post says "now live" or "lands Monday" (the G text says "Now live ... Starting today").
+
+Reply (owner sends):
+> Sounds good, and good luck with the wild card! Sunday announce, Monday delivery works for us. Two quick ones so we get it right: what time on Sunday suits you, and should our post say it's live now or that it lands Monday?

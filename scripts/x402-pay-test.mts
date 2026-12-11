@@ -1,7 +1,7 @@
 /**
- * Premium API (x402) end to end check, owner only. Pays for scan calls with real USDG:
+ * Premium API (x402) end to end check, owner only. Pays for GET calls (default /scan) with real USDG:
  *
- *   npm run x402:pay -- [base url] [--count=N]      (default https://zolvaagent.app, 1 call)
+ *   npm run x402:pay -- [base url] [--count=N] [--path=/signals/vol-trend]   (default https://zolvaagent.app, /scan, 1 call)
  *
  * Uses a test payer key from .dev.vars (X402_TEST_PAYER_KEY; created on the first run and
  * never printed). Fund that address with USDG first (price × count); it needs no ETH, since
@@ -35,7 +35,14 @@ if (!Number.isInteger(count) || count < 1 || count > MAX_COUNT) {
   process.exit(1);
 }
 const base = (args.find((arg) => !arg.startsWith("--")) ?? "https://zolvaagent.app").replace(/\/$/, "");
-const url = `${base}/api/x402/v1/scan`;
+// --path: a GET endpoint under /api/x402/v1, with its query string (e.g. /signals/vol-trend/portfolio?capital=5000).
+const pathArg = args.find((arg) => arg.startsWith("--path="));
+const path = pathArg ? pathArg.slice("--path=".length) : "/scan";
+if (!path.startsWith("/")) {
+  console.error("--path must start with /");
+  process.exit(1);
+}
+const url = `${base}/api/x402/v1${path}`;
 
 /** One paid call. Returns the settlement transaction hash. */
 async function payOnce(): Promise<string> {
@@ -62,6 +69,10 @@ async function payOnce(): Promise<string> {
   const settlement = JSON.parse(Buffer.from(paid.headers.get("x-payment-response") ?? "", "base64").toString());
   // For demo videos: X402_SAVE_BODY=<path> keeps the full paid response.
   if (process.env.X402_SAVE_BODY) writeFileSync(process.env.X402_SAVE_BODY, body);
+  if (path !== "/scan") {
+    console.log(`  ${path}: ${body.length} characters, starts ${body.slice(0, 160)}`);
+    return settlement.transaction;
+  }
   const scan = JSON.parse(body) as { asOf: string; markets: { symbol: string; zscore48h: number }[] };
   console.log(`  scan at ${scan.asOf}: ${scan.markets.length} markets, deepest ${scan.markets[0]?.symbol} (z ${scan.markets[0]?.zscore48h})`);
   return settlement.transaction;

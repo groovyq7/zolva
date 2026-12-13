@@ -26,3 +26,16 @@
 > • On our side, our hourly backtests are light, but our longer multi-year strategy research could run on a Latens GPU, and we'd be happy to try that and share how it went
 >
 > Happy to hear what you had in mind too. What's the best way to work out the details, here or Telegram?
+
+## Reply v3 (owner: keep it in DM, add our ideas). Use this one.
+> Hey Alex, thanks for reaching out! Nice work on the Upoch and Idlex rentals, that's a clean flow for agents. We're in for a collab 🤝
+>
+> Where we see it fitting:
+> • Agents on Latens can call Zolva before a trading job: our MCP (zolvaagent.app/mcp) for consensus and market data, or our x402 backtest and market scan, paid in USDG, same as on TensorGrid
+> • On our side, our hourly backtests are light, but our longer multi-year strategy research could run on a Latens GPU
+>
+> Two ideas we had, just sharing them:
+> 1. A short recipe page on our docs showing one agent using both MCPs: rent a GPU on Latens for a heavy strategy search, then check the best candidates with a Zolva backtest before anything trades. We've done the same for Oak (zolvaagent.app/docs/integrate/oak).
+> 2. We rent one real GPU job on Latens for our research and both share the result, receipts included, so people can see it working end to end.
+>
+> Totally open to your take, and happy to hear what you had in mind too.

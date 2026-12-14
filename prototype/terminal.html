@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zolva Terminal · mockup v0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!--
+    Mockup for docs/trading-terminal-plan.md (v0: read-only terminal, Lighter RH perps).
+    Draft for owner review, not an approved design. Prices, agent returns and the Vol Trend signal are real
+    snapshots from Zolva's MCP on 2026-12-14 03:00 UTC; chart markers and activity rows are illustrative.
+    Tokens copied from app/globals.css (light theme).
+  -->
+  <style>
+    :root {
+      --color-bg: #ffffff;
+      --color-bg-subtle: #fafaf9;
+      --color-bg-panel: #f7f6f6;
+      --color-border: #f1f1f0;
+      --color-border-strong: #e1e1e0;
+      --color-text: #252228;
+      --color-text-muted: rgba(37, 34, 40, 0.65);
+      --color-text-faint: #8f8e8e;
+      --color-text-ghost: #bcbbbb;
+      --color-tint: rgba(37, 34, 40, 0.05);
+      --color-purple-1: #9896ff;
+      --color-purple-6: #d0ceff;
+      --color-purple-8: #e5e5ff;
+      --color-purple-rich: #8075ff;
+      --color-gain: #0a9a4c;
+      --color-gain-soft: #e6f8ee;
+      --color-loss: #e04400;
+      --color-loss-soft: #fdeee6;
+      --font-sans: "Inter", system-ui, sans-serif;
+      --radius-lg: 8px;
+      --radius-xl: 12px;
+      --radius-2xl: 16px;
+      --radius-full: 9999px;
+      --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+      --duration-micro: 150ms;
+    }
+
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      font-family: var(--font-sans);
+      color: var(--color-text);
+      background: var(--color-bg-subtle);
+      font-size: 13px;
+      min-width: 1200px; /* v0 mockup is desktop only; mobile layout is a later step */
+      -webkit-font-smoothing: antialiased;
+      font-feature-settings: "tnum";
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+
+    /* Header */
+    .topbar {
+      height: 56px; display: flex; align-items: center; gap: 28px;
+      padding: 0 20px; background: var(--color-bg); border-bottom: 1px solid var(--color-border);
+    }
+    .logo { font-weight: 700; font-size: 17px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+    .logo-mark { width: 22px; height: 22px; border-radius: 7px; background: var(--color-text); position: relative; }
+    .logo-mark::after { content: ""; position: absolute; inset: 6px; border-radius: 3px; background: var(--color-purple-1); }
+    .nav { display: flex; gap: 4px; }
+    .nav a {
+      text-decoration: none; color: var(--color-text-muted); padding: 7px 12px; border-radius: var(--radius-full);
+      font-weight: 500; transition: background var(--duration-micro);
+    }
+    .nav a:hover { background: var(--color-tint); }
+    .nav a[aria-current="page"] { color: var(--color-text); background: var(--color-tint); }
+    .nav .new { font-size: 10px; font-weight: 600; color: var(--color-purple-rich); margin-left: 4px; }
+    .topbar-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+    .pill-paper {
+      font-size: 11px; font-weight: 500; color: var(--color-text-muted);
+      border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); padding: 5px 10px;
+    }
+    .btn-primary {
+      background: var(--color-text); color: #fff; border: 0; border-radius: var(--radius-full);
+      padding: 9px 16px; font-weight: 600;
+    }
+    .btn-secondary {
+      background: var(--color-bg); border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
+      padding: 8px 14px; font-weight: 500;
+    }
+
+    /* Layout */
+    .terminal {
+      display: grid; grid-template-columns: 236px minmax(0, 1fr) 344px; gap: 12px;
+      padding: 12px; height: calc(100vh - 56px); min-height: 720px;
+    }
+    .panel {
+      background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-2xl);
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--color-text-faint); padding: 14px 16px 8px;
+    }
+
+    /* Market list */
+    .search {
+      margin: 12px 12px 4px; padding: 9px 12px; border-radius: var(--radius-full);
+      background: var(--color-bg-panel); color: var(--color-text-faint); font-size: 12px;
+    }
+    .market-list { list-style: none; padding: 4px 8px; overflow: auto; }
+    .market {
+      display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 10px; border-radius: var(--radius-xl);
+      cursor: pointer; transition: background var(--duration-micro);
+    }
+    .market:hover { background: var(--color-bg-subtle); }
+    .market[aria-selected="true"] { background: var(--color-purple-8); }
+    .market-symbol { font-weight: 600; }
+    .market-price { text-align: right; font-weight: 500; }
+    .market-meta { color: var(--color-text-faint); font-size: 11px; }
+    .market-change { text-align: right; font-size: 11px; }
+    .up { color: var(--color-gain); }
+    .down { color: var(--color-loss); }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600;
+      border-radius: var(--radius-full); padding: 2px 7px;
+    }
+    .chip::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .chip-short { color: var(--color-loss); background: var(--color-loss-soft); }
+    .chip-long { color: var(--color-gain); background: var(--color-gain-soft); }
+    .chip-wait { color: var(--color-text-muted); background: var(--color-tint); }
+
+    .list-note { margin-top: auto; padding: 12px 16px; font-size: 11px; color: var(--color-text-faint); border-top: 1px solid var(--color-border); }
+
+    /* Center */
+    .center { display: grid; grid-template-rows: auto minmax(0, 1fr) 210px; gap: 12px; min-width: 0; }
+    .market-head { padding: 16px 20px; display: flex; flex-direction: row; align-items: flex-end; gap: 28px; flex-wrap: wrap; }
+    .market-name { font-size: 12px; color: var(--color-text-faint); font-weight: 500; }
+    .market-name strong { color: var(--color-text); font-size: 15px; margin-right: 6px; }
+    .big-price { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin-top: 4px; }
+    .stat { display: flex; flex-direction: column; gap: 3px; }
+    .stat-label { font-size: 10px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-text-faint); }
+    .stat-value { font-weight: 500; }
+
+    .chart-panel { position: relative; }
+    .chart-toolbar { display: flex; align-items: center; gap: 4px; padding: 10px 14px; border-bottom: 1px solid var(--color-border); }
+    .tf {
+      border: 0; background: none; padding: 5px 9px; border-radius: var(--radius-full); color: var(--color-text-muted); font-size: 12px;
+    }
+    .tf[aria-pressed="true"] { background: var(--color-tint); color: var(--color-text); font-weight: 600; }
+    .toggle { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--color-text-muted); font-size: 12px; }
+    .switch { width: 30px; height: 18px; border-radius: 9px; background: var(--color-purple-1); position: relative; }
+    .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+    .chart-wrap { flex: 1; position: relative; min-height: 0; }
+    #chart { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .chart-credit { position: absolute; left: 14px; top: 6px; font-size: 10px; color: var(--color-text-ghost); }
+    .tooltip {
+      position: absolute; pointer-events: none; background: var(--color-text); color: #fff; border-radius: var(--radius-lg);
+      padding: 8px 10px; font-size: 11px; line-height: 1.45; max-width: 240px; opacity: 0; transform: translateY(4px);
+      transition: opacity var(--duration-micro), transform var(--duration-micro) var(--ease-out-expo);
+    }
+    .tooltip.show { opacity: 1; transform: none; }
+
+    /* Bottom tabs */
+    .tabs { display: flex; gap: 4px; padding: 10px 14px 0; border-bottom: 1px solid var(--color-border); }
+    .tab { border: 0; background: none; padding: 8px 10px 10px; color: var(--color-text-muted); font-weight: 500; border-bottom: 2px solid transparent; }
+    .tab[aria-selected="true"] { color: var(--color-text); border-bottom-color: var(--color-text); }
+    .activity { list-style: none; padding: 0; overflow: auto; }
+    .activity li { display: grid; grid-template-columns: 64px 170px 62px 1fr; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--color-border); align-items: baseline; }
+    .activity time { color: var(--color-text-faint); font-size: 12px; }
+    .activity .who { font-weight: 500; }
+    .activity .why { color: var(--color-text-muted); }
+
+    /* Right: Zolva says */
+    .right { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+    .says, .cta { flex: none; }
+    .says { padding: 16px; }
+    .says-head { display: flex; align-items: center; justify-content: space-between; }
+    .says-title { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-purple-1); box-shadow: 0 0 0 4px var(--color-purple-8); }
+    .asof { font-size: 11px; color: var(--color-text-faint); }
+
+    .regime {
+      margin-top: 14px; padding: 14px; border-radius: var(--radius-xl);
+      background: linear-gradient(180deg, var(--color-loss-soft), #fff6f1);
+    }
+    .regime-label { font-size: 11px; font-weight: 600; color: var(--color-loss); text-transform: uppercase; letter-spacing: 0.05em; }
+    .regime-value { font-size: 20px; font-weight: 600; margin-top: 4px; letter-spacing: -0.01em; }
+    .regime-why { margin-top: 6px; color: var(--color-text-muted); line-height: 1.5; }
+    .checks { list-style: none; padding: 0; margin-top: 10px; display: grid; gap: 6px; }
+    .checks li { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+    .check { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--color-text); color: #fff; }
+    .regime-foot { margin-top: 10px; font-size: 11px; color: var(--color-text-faint); }
+    .regime-foot a { color: var(--color-purple-rich); text-decoration: none; font-weight: 500; }
+
+    .agents { flex: 1; min-height: 0; }
+    .agents-list { list-style: none; padding: 0 8px 8px; overflow: auto; }
+    .agent { padding: 10px; border-radius: var(--radius-xl); display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; }
+    .agent:hover { background: var(--color-bg-subtle); }
+    .agent-name { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+    .badge { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: var(--radius-full); border: 1px solid var(--color-border-strong); color: var(--color-text-muted); }
+    .badge-live { border-color: var(--color-purple-6); color: var(--color-purple-rich); background: var(--color-purple-8); }
+    .agent-ret { text-align: right; font-weight: 600; }
+    .agent-meta { font-size: 11px; color: var(--color-text-faint); display: flex; gap: 8px; align-items: center; }
+    .agent-vs { text-align: right; font-size: 11px; color: var(--color-text-faint); }
+    .agent-vs b { color: var(--color-gain); font-weight: 600; }
+
+    .cta { padding: 16px; display: grid; gap: 10px; }
+    .cta-title { font-weight: 600; }
+    .cta p { color: var(--color-text-muted); line-height: 1.5; }
+    .cta .btn-primary { padding: 12px; width: 100%; }
+    .order-soon {
+      display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: var(--radius-xl);
+      border: 1px dashed var(--color-border-strong); color: var(--color-text-faint); font-size: 12px;
+    }
+    .disclaimer { font-size: 10.5px; color: var(--color-text-faint); line-height: 1.45; }
+
+    .mock-flag {
+      position: fixed; right: 16px; bottom: 16px; background: var(--color-text); color: #fff; font-size: 11px;
+      padding: 8px 12px; border-radius: var(--radius-full); opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo"><span class="logo-mark" aria-hidden="true"></span>Zolva</div>
+    <nav class="nav" aria-label="Main">
+      <a href="#">Agents</a>
+      <a href="#">Markets</a>
+      <a href="#" aria-current="page">Trade<span class="new">NEW</span></a>
+      <a href="#">Studio</a>
+      <a href="#">Leaderboard</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="pill-paper">Lighter · Robinhood Chain</span>
+      <button class="btn-primary" type="button">Log in</button>
+    </div>
+  </header>
+
+  <main class="terminal">
+    <!-- Markets -->
+    <aside class="panel" aria-label="Markets">
+      <div class="search">Search market</div>
+      <div class="panel-title">Perps · Vol Trend now</div>
+      <ul class="market-list" id="markets" role="listbox"></ul>
+      <p class="list-note">Chip = what the Vol Trend rule holds this hour. Prices live from Lighter.</p>
+    </aside>
+
+    <!-- Chart + activity -->
+    <section class="center">
+      <div class="panel market-head">
+        <div>
+          <div class="market-name"><strong>BTC-PERP</strong>Bitcoin · Lighter</div>
+          <div class="big-price">$47,340.9</div>
+        </div>
+        <div class="stat"><span class="stat-label">24h</span><span class="stat-value down">−1.25%</span></div>
+        <div class="stat"><span class="stat-label">7d</span><span class="stat-value up">+0.36%</span></div>
+        <div class="stat"><span class="stat-label">30d</span><span class="stat-value down">−29.06%</span></div>
+        <div class="stat"><span class="stat-label">7d range</span><span class="stat-value">45,692 – 50,893</span></div>
+        <div class="stat"><span class="stat-label">Funding (7d avg)</span><span class="stat-value">+8.25% / yr</span></div>
+        <div class="stat"><span class="stat-label">Zolva agents</span><span class="stat-value">12 trading</span></div>
+      </div>
+
+      <div class="panel chart-panel">
+        <div class="chart-toolbar" role="toolbar" aria-label="Timeframe">
+          <button class="tf" type="button">15m</button>
+          <button class="tf" type="button" aria-pressed="true">1h</button>
+          <button class="tf" type="button">4h</button>
+          <button class="tf" type="button">1d</button>
+          <div class="toggle"><span>Show agent trades</span><span class="switch" role="switch" aria-checked="true"></span></div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="chart" role="img" aria-label="BTC-PERP hourly candles, last 7 days, with agent trade markers"></svg>
+          <div class="tooltip" id="tooltip"></div>
+          <span class="chart-credit">Chart by TradingView Lightweight Charts (mockup drawn in SVG)</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" aria-selected="true" type="button">Agent decisions</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Your agents</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Positions <span style="color:var(--color-text-ghost)">· v1</span></button>
+        </div>
+        <ul class="activity">
+          <li><time>03:00</time><span class="who">Vol Trend Portfolio 2x</span><span class="chip chip-short">Hold</span><span class="why">Price $47,341 still below the 1,200h average −3% ($62,676) and funding positive. Keeps the short.</span></li>
+          <li><time>03:00</time><span class="who">Perps Bounce Short</span><span class="chip chip-wait">Wait</span><span class="why">No bounce into resistance this hour. Stays flat.</span></li>
+          <li><time>01:00</time><span class="who">Perps Spike Fade</span><span class="chip chip-long">Cover</span><span class="why">Spike faded back under the band. Took the short off.</span></li>
+          <li><time>Yesterday</time><span class="who">SMC Sweep + CHoCH 2x</span><span class="chip chip-short">Short</span><span class="why">Swept the high at $48,624, then broke structure down.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Zolva says -->
+    <aside class="right" aria-label="Zolva says">
+      <section class="panel says">
+        <div class="says-head">
+          <div class="says-title"><span class="live-dot" aria-hidden="true"></span>Zolva says</div>
+          <span class="asof">Updated 03:00 UTC · next 04:00</span>
+        </div>
+        <div class="regime">
+          <div class="regime-label">Vol Trend regime</div>
+          <div class="regime-value">Downtrend · short</div>
+          <p class="regime-why">Price sits far under its 1,200 hour average, and longs are paying funding. The rule is short and has been holding it.</p>
+          <ul class="checks">
+            <li><span class="check">✓</span>Price $47,341 below average −3% ($62,676)</li>
+            <li><span class="check">✓</span>7d funding positive (+8.2% a year)</li>
+          </ul>
+          <p class="regime-foot">Turns long above $66,552 · <a href="#">How the rule works</a> · <a href="#">Proof</a></p>
+        </div>
+      </section>
+
+      <section class="panel agents">
+        <div class="panel-title">Agents on BTC-PERP · vs holding</div>
+        <ul class="agents-list" id="agents"></ul>
+      </section>
+
+      <section class="panel cta">
+        <div class="cta-title">Run this as your own agent</div>
+        <p>Copy Vol Trend on BTC-PERP with virtual dollars and real prices. It decides every hour and explains each move.</p>
+        <button class="btn-primary" type="button">Make this an agent</button>
+        <div class="order-soon"><span>Trade on your own Lighter account</span><span>Coming in v1</span></div>
+        <p class="disclaimer">Paper trading with virtual money. Past results do not predict future results. Not investment advice.</p>
+      </section>
+    </aside>
+  </main>
+
+  <span class="mock-flag">Mockup v0 · data snapshot 14 Dec 03:00 UTC</span>
+
+  <script>
+    // Snapshot from Zolva MCP (get_signal, get_market) on 2026-12-14 03:00 UTC.
+    const markets = [
+      { symbol: "BTC-PERP", name: "Bitcoin", price: 47340.9, change: -1.25, rule: "short" },
+      { symbol: "ETH-PERP", name: "Ethereum", price: 1471.58, change: -0.4, rule: "short" },
+      { symbol: "SOL-PERP", name: "Solana", price: 57.648, change: -2.1, rule: "short" },
+      { symbol: "XRP-PERP", name: "XRP", price: 0.7834, change: 0.6, rule: "wait" },
+      { symbol: "NEAR-PERP", name: "NEAR", price: 2.5199, change: -1.8, rule: "short" },
+      { symbol: "ZEC-PERP", name: "Zcash", price: 711.3, change: 3.2, rule: "short" },
+    ];
+
+    const agents = [
+      { name: "Vol Trend Portfolio 2x", badge: "Verified live", live: true, side: "short", ret: 6.63, vs: 19.18, dd: 5.81 },
+      { name: "Perps Bounce Short", badge: "Tested", side: "wait", ret: 14.4, vs: 38.91, dd: 11.91 },
+      { name: "Perps Spike Fade", badge: "Experiment", side: "wait", ret: 13.81, vs: 47.55, dd: 5.6 },
+      { name: "SMC Sweep + CHoCH 2x", badge: "Experiment", side: "short", ret: -0.22, vs: 2.2, dd: 0.57 },
+      { name: "XYZ BTC", badge: "Community", side: "wait", ret: -6.21, vs: 20.9, dd: 13.76 },
+    ];
+
+    // BTC-PERP hourly closes, last 7 days (spark7d).
+    const closes = [47172.3,47494,47804.4,48091.9,47854.6,48557.8,48065.6,47602.7,47572.9,46871.3,46594.8,46486.5,47590.5,47445.4,47299.3,47446.4,47634.4,47676.2,47666.1,47678.8,47400.2,46940.4,46881.2,46823.5,47039,47305.7,47542.8,47585.8,47599.4,47790.7,47517.8,47547.9,47842.3,47608.8,47607.4,46678,46348.4,46287.1,46926.9,47599.8,47654.1,47477,47418.9,47542.2,47305.7,47350.3,47700,47032.4,47415.4,47521,47556.8,47603,48254.9,48517.6,48154.6,48542.5,48561.7,49598.2,49590.8,50560.7,50551.5,50650.3,50773.3,50892.7,49911,50135.2,49997.8,50330.3,50396.4,49709.1,48863.2,48916.1,48890.1,48791.5,48646.2,48820.2,48465.2,47616.2,47753.9,47884.9,48229.6,48212.9,48136.9,47846.1,47214.1,47548.3,47489.2,47422.6,47464.6,47302.2,47341,46949,46883.6,47340.4,47225.9,46740.6,46631.2,46672.3,46593.1,46813,46257.7,46483.8,46840.1,46824,46930.4,46727.7,46562.8,45692.1,46683,46731.4,46954.1,46780.2,46625.7,46511.3,46715.3,46764,46943.1,47174.6,47446.4,47388.9,47447.4,47594.9,47461.7,47564,47471.4,47546.8,47625.3,47699.1,47656.9,47738,47830.8,47999.3,48088,47976.5,47880.8,47657.6,47774.1,47797.8,47995.5,48039.7,47608.9,47710.8,47872.9,47921.3,47939.6,48084,48419.1,48345.7,48624.4,48216.3,48207.7,47678.8,47667.7,47736.7,47870.2,47948,47828.1,47644.4,47974.6,47943.6,47952.7,47934.3,47873.8,47812.1,47571.7,47685.3,47138.1,47659,47340.9];
+
+    // Illustrative markers (mockup): index into closes, agent, action, reason.
+    const markers = [
+      { i: 63, agent: "Perps Spike Fade", action: "short", text: "Spike to $50,893 above the band. Shorted the fade." },
+      { i: 77, agent: "Perps Spike Fade", action: "cover", text: "Back to $47,616. Covered for a gain." },
+      { i: 107, agent: "Perps Bounce Short", action: "cover", text: "Flush to $45,692. Took profit on the short." },
+      { i: 150, agent: "SMC Sweep + CHoCH 2x", action: "short", text: "Swept the high at $48,624, structure broke down." },
+    ];
+
+    const fmt = (value) =>
+      value >= 1000 ? value.toLocaleString("en-US", { maximumFractionDigits: 1 })
+      : value >= 10 ? value.toFixed(2) : value.toFixed(4);
+
+    const ruleChip = (rule) =>
+      rule === "short" ? '<span class="chip chip-short">Short</span>'
+      : rule === "long" ? '<span class="chip chip-long">Long</span>'
+      : '<span class="chip chip-wait">Wait</span>';
+
+    document.getElementById("markets").innerHTML = markets.map((market, index) => `
+      <li class="market" role="option" aria-selected="${index === 0}">
+        <span class="market-symbol">${market.symbol}</span>
+        <span class="market-price">$${fmt(market.price)}</span>
+        <span class="market-meta">${ruleChip(market.rule)}</span>
+        <span class="market-change ${market.change >= 0 ? "up" : "down"}">${market.change >= 0 ? "+" : "−"}${Math.abs(market.change).toFixed(2)}%</span>
+      </li>`).join("");
+
+    document.getElementById("agents").innerHTML = agents.map((agent) => `
+      <li class="agent">
+        <span class="agent-name">${agent.name} <span class="badge ${agent.live ? "badge-live" : ""}">${agent.badge}</span></span>
+        <span class="agent-ret ${agent.ret >= 0 ? "up" : "down"}">${agent.ret >= 0 ? "+" : "−"}${Math.abs(agent.ret).toFixed(2)}%</span>
+        <span class="agent-meta">${ruleChip(agent.side)} Max drop ${agent.dd}%</span>
+        <span class="agent-vs"><b>+${agent.vs.toFixed(1)} pts</b> vs hold</span>
+      </li>`).join("");
+
+    // Candles: open = previous close; wicks are a small deterministic spread (mockup only).
+    const candles = closes.map((close, index) => {
+      const open = index === 0 ? close : closes[index - 1];
+      const spread = Math.abs(close - open) * 0.6 + close * 0.0012 * (0.4 + ((index * 37) % 10) / 12);
+      return { open, close, high: Math.max(open, close) + spread * 0.6, low: Math.min(open, close) - spread * 0.6 };
+    });
+
+    const svg = document.getElementById("chart");
+    const tooltip = document.getElementById("tooltip");
+    const NS = "http://www.w3.org/2000/svg";
+
+    function el(name, attrs, parent) {
+      const node = document.createElementNS(NS, name);
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+      parent.appendChild(node);
+      return node;
+    }
+
+    function draw() {
+      svg.innerHTML = "";
+      const width = svg.clientWidth;
+      const height = svg.clientHeight;
+      const pad = { top: 24, right: 72, bottom: 28, left: 12 };
+      const low = Math.min(...candles.map((c) => c.low)) * 0.998;
+      const high = Math.max(...candles.map((c) => c.high)) * 1.002;
+      const step = (width - pad.left - pad.right) / candles.length;
+      const x = (index) => pad.left + step * index + step / 2;
+      const y = (price) => pad.top + (high - price) / (high - low) * (height - pad.top - pad.bottom);
+
+      // Grid and price axis.
+      for (let k = 0; k <= 5; k++) {
+        const price = low + (high - low) * (k / 5);
+        el("line", { x1: pad.left, x2: width - pad.right, y1: y(price), y2: y(price), stroke: "#f1f1f0" }, svg);
+        el("text", { x: width - pad.right + 8, y: y(price) + 4, "font-size": 11, fill: "#8f8e8e" }, svg).textContent = Math.round(price).toLocaleString("en-US");
+      }
+      // Day labels every 24 hours.
+      const days = ["Dec 7", "Dec 8", "Dec 9", "Dec 10", "Dec 11", "Dec 12", "Dec 13", "Dec 14"];
+      for (let index = 0, day = 0; index < candles.length; index += 24, day++) {
+        el("text", { x: x(index), y: height - 8, "font-size": 11, fill: "#8f8e8e", "text-anchor": "middle" }, svg).textContent = days[day];
+      }
+
+      // Candles.
+      const bodyWidth = Math.max(1.5, step * 0.62);
+      candles.forEach((candle, index) => {
+        const color = candle.close >= candle.open ? "#0a9a4c" : "#e04400";
+        el("line", { x1: x(index), x2: x(index), y1: y(candle.high), y2: y(candle.low), stroke: color, "stroke-width": 1 }, svg);
+        const top = y(Math.max(candle.open, candle.close));
+        el("rect", { x: x(index) - bodyWidth / 2, y: top, width: bodyWidth, height: Math.max(1, y(Math.min(candle.open, candle.close)) - top), fill: color, rx: 0.5 }, svg);
+      });
+
+      // Last price line.
+      const last = closes[closes.length - 1];
+      el("line", { x1: pad.left, x2: width - pad.right, y1: y(last), y2: y(last), stroke: "#252228", "stroke-dasharray": "3 4", "stroke-width": 1 }, svg);
+      el("rect", { x: width - pad.right + 2, y: y(last) - 10, width: 66, height: 20, rx: 10, fill: "#252228" }, svg);
+      el("text", { x: width - pad.right + 35, y: y(last) + 4, "font-size": 11, fill: "#fff", "text-anchor": "middle", "font-weight": 600 }, svg).textContent = Math.round(last).toLocaleString("en-US");
+
+      // Agent markers: short above the candle, cover below.
+      markers.forEach((marker) => {
+        const candle = candles[marker.i];
+        const isShort = marker.action === "short";
+        const cy = isShort ? y(candle.high) - 16 : y(candle.low) + 16;
+        const group = el("g", { style: "cursor:pointer" }, svg);
+        el("circle", { cx: x(marker.i), cy, r: 10, fill: "#e5e5ff", stroke: "#8075ff", "stroke-width": 1.5 }, group);
+        el("text", { x: x(marker.i), y: cy + 4, "font-size": 10, "font-weight": 700, fill: "#8075ff", "text-anchor": "middle" }, group).textContent = isShort ? "S" : "C";
+        group.addEventListener("mouseenter", () => {
+          tooltip.innerHTML = `<b>${marker.agent}</b> · ${isShort ? "short" : "cover"}<br>${marker.text}`;
+          tooltip.style.left = `${Math.min(x(marker.i) + 14, width - 250)}px`;
+          tooltip.style.top = `${cy - 20}px`;
+          tooltip.classList.add("show");
+        });
+        group.addEventListener("mouseleave", () => tooltip.classList.remove("show"));
+      });
+    }
+
+    draw();
+    window.addEventListener("resize", draw);
+  </script>
+</body>
+</html>

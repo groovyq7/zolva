@@ -56,6 +56,8 @@ const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 export type StudioTemplate = {
   id: string;
   name: string;
+  /** A line shown under "Starting from the rules of", e.g. how a preset differs from the agent it is shaped on. */
+  note?: string;
   strategy: Strategy;
   venue?: Venue;
   rules: Rules | null;
@@ -441,7 +443,7 @@ export function Studio({
           {template && (
             <p className="studio-template">
               <i className="ph ph-copy" aria-hidden="true" />
-              Starting from the rules of <Link href={`/agents/${template.id}`}>{template.name}</Link>. Change anything, then give it your own name.
+              Starting from the rules of <Link href={`/agents/${template.id}`}>{template.name}</Link>. {template.note ? `${template.note} ` : ""}Change anything, then give it your own name.
             </p>
           )}
         </div>

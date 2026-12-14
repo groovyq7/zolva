@@ -7,6 +7,7 @@ import { getCredits } from "@/lib/data/credits";
 import { getMarket } from "@/lib/data/market";
 import { parseRules } from "@/lib/engine/rules";
 import { db } from "@/lib/supabase";
+import { volTrendTemplate } from "@/lib/terminal/studio-preset";
 
 export const metadata: Metadata = { title: "Agent Studio" };
 export const dynamic = "force-dynamic";
@@ -25,8 +26,11 @@ export default async function StudioPage({ searchParams }: PageProps<"/studio">)
     fromId ? getAgentTemplate(client, fromId) : Promise.resolve(null),
   ]);
   const rules = source?.strategy === "custom" ? parseRules(source.rules, { venue: source.venue }).rules : null;
-  const template: StudioTemplate | null =
-    fromId && source && (source.strategy !== "custom" || rules)
+  // "Make this an agent" on /trade/<market>: Vol Trend on that one perp, on paper (lib/terminal/studio-preset.ts).
+  const volTrend = !fromId && first(params.preset) === "vol-trend" ? volTrendTemplate(first(params.market) ?? "") : null;
+  const template: StudioTemplate | null = volTrend
+    ? volTrend
+    : fromId && source && (source.strategy !== "custom" || rules)
       ? {
           id: fromId,
           name: source.name,

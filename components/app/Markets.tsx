@@ -9,6 +9,7 @@ import type { MarketRow } from "@/lib/data/markets";
 import { dateAt, fundingYearly, percent, price, sparkline, tone } from "@/lib/format";
 import { LongbowMark } from "@/components/ui/LongbowMark";
 import { hoursText } from "@/lib/studio/history";
+import { terminalMarketByAddress } from "@/lib/terminal/markets";
 
 const VIEWS = [
   ["all", "All"],
@@ -224,7 +225,11 @@ function MarketList({ asset, rows, leading, borrowable }: { asset: Asset; rows: 
                       {asset === "crypto" && <td className="num">{fundingYearly(row.funding?.lastYearly)}</td>}
                       <td className="num">{row.agents || <span className="muted">0</span>}</td>
                       <td className="num col-wide">
-                        {row.venue === "lighter" ? (
+                        {row.venue === "lighter" && terminalMarketByAddress(row.address) ? (
+                          <Link className="button button--ghost button--small" href={`/trade/${terminalMarketByAddress(row.address)!.symbol}`}>
+                            Trade view
+                          </Link>
+                        ) : row.venue === "lighter" ? (
                           <span className="pill" title="Perps run on paper with Zolva's Lab agents for now; the Studio builds spot agents">
                             Lab only
                           </span>
@@ -247,6 +252,17 @@ function MarketList({ asset, rows, leading, borrowable }: { asset: Asset; rows: 
               <span className="muted">Perps prices and funding from Lighter</span>
               <LighterBadge height={24} />
             </div>
+          )}
+
+          {/* Zolva Terminal v0: chart, Vol Trend regime and agent trades for the Vol Trend perps (read-only). */}
+          {asset === "crypto" && visible.some((row) => terminalMarketByAddress(row.address)) && (
+            <Link className="markets-terminal" href="/trade">
+              <span className="pill pill--accent">New</span>
+              <span>
+                <strong>Zolva Terminal</strong> <span className="muted">Live perps charts with the Vol Trend regime and every agent trade on them. Virtual dollars, real prices.</span>
+              </span>
+              <i className="ph ph-arrow-right" aria-hidden="true" />
+            </Link>
           )}
 
           <div className="leader-cards only-mobile">

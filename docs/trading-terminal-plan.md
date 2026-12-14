@@ -49,6 +49,11 @@ One page, `/trade/[market]` (Lighter RH perps only: the 6 markets of the Vol Tre
    - Chart markers where the house agent opened or closed (from its trades), so its timing is visible.
 3. **"Make this an agent".** One click opens Studio prefilled with the market and the Tested strategy, launched on
    paper. Login only at launch (as Studio does today).
+   **Built in v0 with a limit (2026-12-14):** the Studio and agent creation accept averages up to 168 hours and
+   volatility windows of 72 or 168 hours (`lib/engine/rules.ts`, `lib/agents/position-settings.ts`), so the real
+   Vol Trend (1,200 hour average, 720 hour volatility) cannot be made there. v0 prefills the same rule on 168 hour
+   windows and says in the Studio that it is not the Tested version. Owner decision: let paper users pick the
+   1,200 hour average (engine change), or keep the 168 hour version.
 4. **Market switcher and per-market agent leaderboard.**
 
 v0 needs no real money work, no new secrets and no migrations (unless step 5 below needs a cache table).
@@ -93,6 +98,44 @@ Supabase egress quota took production down on 2026-12-05. Rules for the terminal
   (Cloudflare cache, keyed by market). Budget: one DB read per market per hour, not per visitor.
 - Before shipping v0: size the panel response, multiply by markets × 24, add it to the egress table in
   `docs/real-money-users-plan.md` 6a.
+
+### Measured for v0 (2026-12-14, `wip/terminal` build, real data)
+
+How v0 reads the database (`lib/terminal/panel-data.ts`): **one shared snapshot for all 6 markets per hour**, not one
+read per market. `getTerminalSnapshot` keeps it in the Cloudflare edge cache under the hour bucket (it rolls 12 minutes
+past the hour, after the tick), and `/api/terminal/<market>` caches each market's slice per hour on top. A visitor,
+a market switch or a panel refresh never reaches Supabase while the snapshot is cached.
+
+One snapshot build, measured with the same queries against production (uncompressed JSON bytes):
+
+| Read | Bytes |
+|---|---|
+| `agent_activity` RPC, last 7 days of trades with reasons (also returns spot trades and hour counts) | 142,541 |
+| `agent_runs`, each agent's newest hour (decisions jsonb, 26 agents) | 25,627 |
+| `agents` params (only rules, sizing, stop, max position, portfolio) | 19,138 |
+| `agent_stats` for the 26 published active agents on these perps | 9,836 |
+| positions on these perps | 2,539 |
+| Vol Trend source agent + its positions (`volTrendDetailBody`, already 5 minute cached) | 2,310 |
+| tokens (perps symbols) | 376 |
+| **Total per build** | **≈ 202 KB** |
+
+Prices: the signal's closes come from `getMarket`, whose window is already edge cached per hour for the other pages,
+so the terminal adds nothing there. Candles, live price, 24h stats and open interest come from Lighter in the browser:
+0 bytes from Supabase.
+
+Panel responses (what the browser downloads from our Worker, not Supabase): BTC-PERP 17.0 KB, ETH 5.9, SOL 7.3,
+XRP 7.7, NEAR 6.9, ZEC 9.7 KB.
+
+Estimate: 202 KB × 24 builds = **≈ 4.9 MB a day per Cloudflare data center that serves terminal visitors** (the Cache
+API is per data center). With visitors from 3 data centers: ≈ 15 MB a day, ≈ 0.45 GB a month. Independent of the
+number of visitors. Row for `docs/real-money-users-plan.md` 6a (that file is not committed yet, so the row is here):
+
+| Source | Per read | Reads | Per month |
+|---|---|---|---|
+| Terminal "Zolva says" snapshot (v0) | ≈ 202 KB | 24 a day × data centers with visitors | ≈ 0.15 GB per data center |
+
+If that is too much: 70% is `agent_activity`'s 7 day window. Cutting chart markers to 48 hours brings a build to
+about 100 KB; a dedicated perps-only trades function would cut it further but needs a migration (not in v0).
 
 ## 6. Costs and income (checked 2026-12-14)
 

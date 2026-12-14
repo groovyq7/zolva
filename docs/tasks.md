@@ -6,6 +6,12 @@ See [mvp-plan.md](mvp-plan.md) for scope and decisions.
 
 Everything still open, in priority order. Details are in the sections below.
 
+**Zolva Terminal ([trading-terminal-plan.md](trading-terminal-plan.md))**
+- [x] Terminal v0 built on `wip/terminal-b69d3d` (2026-12-14, not merged or deployed): `/trade/[market]` (and `/trade`) for BTC ETH SOL XRP NEAR ZEC perps by Lighter market id; Lightweight Charts candles 15m/1h/4h/1d and live price from Lighter in the browser (REST polling: Lighter's websocket answered "restricted jurisdiction" from the build machine); agent trade markers (long/short/cover/close) with each agent's reason on hover; "Zolva says" (Vol Trend regime, levels, funding), agents on the market with side, return vs holding, badge, max drop, proof link; this hour's decisions and recent trades. One hourly snapshot for all markets (`lib/terminal/panel-data.ts`, edge cached; `/api/terminal/[market]` cached per hour): ≈ 202 KB from Supabase per build, ≈ 4.9 MB a day per data center (plan section 5). Links: sidebar "Trade" (New), /markets perps rows "Trade view" and a Terminal card
+- [ ] Owner: review `wip/terminal-b69d3d` in the browser, then merge and deploy (owner's yes)
+- [ ] Owner decision: "Make this an agent" opens the Studio on the Vol Trend rule with 168 hour windows (the Studio cannot set 1,200 hours); allow the 1,200 hour average for paper users (engine change) or keep it
+- [ ] Before shipping: add the terminal row to `docs/real-money-users-plan.md` 6a (file not committed yet; row in trading-terminal-plan.md section 5)
+
 **Perps ([perps-plan.md](perps-plan.md), [perps-research.md](perps-research.md))**
 - [x] Phase 0: research Lighter, Arcus and other venues that list stock perps. Done 2026-11-07, gate passed with Lighter RH (71 perps on Robinhood Chain, 0% fees, USDG, keys can't send funds to others): [perps-research.md](perps-research.md)
 - [ ] Owner: read Lighter's terms of use and confirm the owner's region is allowed (before Phase 3)

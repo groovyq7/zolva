@@ -14,6 +14,8 @@ const NAV = [
   // Sidebar only: on phones the avatar in the top bar opens Settings.
   { href: "/settings", label: "Settings", icon: "gear-six", tabbar: false },
   { href: "/markets", label: "Markets", icon: "chart-line-up" },
+  // Sidebar only: Zolva Terminal v0, read-only perps charts with the agent layer (docs/trading-terminal-plan.md).
+  { href: "/trade", label: "Trade", icon: "chart-line", tabbar: false, badge: "New" },
   { href: "/agents", label: "Agents", icon: "robot" },
   { href: "/studio", label: "Studio", icon: "sliders-horizontal" },
   // Sidebar only: the phone tab bar holds six; on phones Swap is in Settings.
@@ -29,7 +31,7 @@ const NAV = [
 ];
 
 function isCurrent(pathname: string, href: string) {
-  return pathname === href || (href === "/agents" && pathname.startsWith("/agents/")) || (href === "/markets" && pathname.startsWith("/markets/"));
+  return pathname === href || (href === "/agents" && pathname.startsWith("/agents/")) || (href === "/markets" && pathname.startsWith("/markets/")) || (href === "/trade" && pathname.startsWith("/trade/"));
 }
 
 /** How this browser logged in, from the display-only zolva_login cookie (older sessions have none). */

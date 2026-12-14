@@ -13412,3 +13412,638 @@ td .leaderboard__pnl {
     animation: none;
   }
 }
+
+/* ---------- Zolva Terminal (/trade/[market], docs/trading-terminal-plan.md) ---------- */
+
+/*
+ * Phones: one column in reading order (markets as a scroll row, price, chart, Zolva says, agents, call to action,
+ * activity). From 900px: center column and the "Zolva says" column, markets as a row on top. From 1280px: the
+ * three column terminal of the approved mockup (prototype/terminal.html).
+ */
+.term {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  padding: var(--space-100);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.term-center,
+.term-right {
+  display: contents;
+}
+
+.term-markets { order: 1; }
+.term-head { order: 2; }
+.term-chart-panel { order: 3; }
+.term-says { order: 4; }
+.term-agents { order: 5; }
+.term-cta { order: 6; }
+.term-activity { order: 7; }
+
+.term-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.term-panel__title {
+  padding: 14px var(--space-200) var(--space-75);
+  color: var(--color-text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.term-faint {
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+
+.term-muted {
+  margin-top: var(--space-100);
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.term-empty {
+  padding: var(--space-200);
+  color: var(--color-text-faint);
+}
+
+.term .gain { color: var(--color-gain); }
+.term .loss { color: var(--color-loss); }
+
+/* Market list */
+.term-markets__list {
+  display: flex;
+  gap: var(--space-50);
+  margin: 0;
+  padding: var(--space-50) var(--space-75);
+  list-style: none;
+  overflow-x: auto;
+}
+
+.term-market {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--space-75);
+  min-width: 178px;
+  padding: 10px;
+  border-radius: var(--radius-xl);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--duration-micro) var(--ease-out-expo);
+}
+
+.term-market:hover { background: var(--color-tint); }
+.term-market[aria-current="page"] { background: var(--color-purple-8); }
+.term-market__symbol { font-weight: 600; white-space: nowrap; }
+.term-market__price,
+.term-market__change { text-align: right; }
+.term-market__price { font-weight: 500; }
+.term-market__change { font-size: 11px; }
+
+.term-markets__note {
+  margin-top: auto;
+  padding: var(--space-100) var(--space-200);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+
+/* Chips: what an agent or the rule holds */
+.term-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.term-chip::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.term-chip--short { color: var(--color-loss); background: var(--color-loss-soft); }
+.term-chip--long { color: var(--color-gain); background: var(--color-gain-soft); }
+.term-chip--flat { color: var(--color-text-muted); background: var(--color-tint); }
+
+/* Price header */
+.term-head {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-200) var(--space-400);
+  padding: var(--space-200) 20px;
+}
+
+.term-head__name {
+  color: var(--color-text-faint);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.term-head__name strong {
+  margin-right: 6px;
+  color: var(--color-text);
+  font-size: 15px;
+}
+
+.term-head__price {
+  margin-top: 4px;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.term-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-100) var(--space-300);
+  margin: 0;
+}
+
+.term-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.term-stats dt {
+  color: var(--color-text-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.term-stats dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* Chart */
+.term-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.term-tf {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.term-tf[aria-pressed="true"] {
+  background: var(--color-tint);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.term-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-75);
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.term-toggle input {
+  accent-color: var(--color-purple-rich);
+}
+
+.term-chart {
+  position: relative;
+  height: 380px;
+}
+
+.term-chart__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.term-chart__state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-300);
+  color: var(--color-text-faint);
+  text-align: center;
+  pointer-events: none;
+}
+
+.term-chart-legend {
+  padding: var(--space-75) 14px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+
+.term-tip {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  gap: var(--space-75);
+  max-width: 260px;
+  padding: 8px 10px;
+  border-radius: var(--radius-lg);
+  background: var(--color-text);
+  color: var(--color-on-text);
+  font-size: 11px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.term-tip__when { opacity: 0.7; }
+
+/* Activity */
+.term-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.term-tab {
+  padding: 8px 10px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.term-tab[aria-selected="true"] {
+  border-bottom-color: var(--color-text);
+  color: var(--color-text);
+}
+
+.term-tab:disabled { cursor: default; opacity: 0.6; }
+
+.term-feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+}
+
+.term-feed li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px var(--space-100);
+  align-items: baseline;
+  padding: 10px var(--space-200);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.term-feed time {
+  color: var(--color-text-faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.term-feed__who {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.term-feed__who:hover { text-decoration: underline; }
+
+.term-feed__why {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+}
+
+/* Zolva says */
+.term-says { padding: var(--space-200); }
+
+.term-says__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-75);
+}
+
+.term-says__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-75);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.term-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-purple-1);
+  box-shadow: 0 0 0 4px var(--color-purple-8);
+}
+
+.term-regime {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: var(--radius-xl);
+  background: var(--color-tint);
+}
+
+.term-regime--short { background: var(--color-loss-soft); }
+.term-regime--long { background: var(--color-gain-soft); }
+
+.term-regime__label {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.term-regime--short .term-regime__label { color: var(--color-loss); }
+.term-regime--long .term-regime__label { color: var(--color-gain); }
+
+.term-regime__value {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.term-regime__why {
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.term-checks {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.term-checks li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-75);
+  font-size: 12px;
+}
+
+.term-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-tint-strong);
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.term-check--met {
+  background: var(--color-text);
+  color: var(--color-on-text);
+}
+
+.term-regime__foot {
+  margin-top: 10px;
+  color: var(--color-text-faint);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.term-regime__foot a {
+  color: var(--color-purple-rich);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* Agents */
+.term-agents__list {
+  margin: 0;
+  padding: 0 var(--space-75) var(--space-75);
+  list-style: none;
+  overflow: auto;
+}
+
+.term-agent {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  padding: 10px;
+  border-radius: var(--radius-xl);
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--duration-micro) var(--ease-out-expo);
+}
+
+.term-agent:hover { background: var(--color-tint); }
+
+.term-agent__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.term-agent__ret {
+  text-align: right;
+  font-weight: 600;
+}
+
+.term-agent__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-75);
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+
+.term-agent__vs {
+  color: var(--color-text-faint);
+  font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.term-agent__vs b { font-weight: 600; }
+
+.term-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.term-badge--live {
+  border-color: var(--color-purple-6);
+  background: var(--color-purple-8);
+  color: var(--color-purple-rich);
+}
+
+.term-badge--tested {
+  border-color: transparent;
+  background: var(--color-gain-soft);
+  color: var(--color-gain);
+}
+
+.term-agents__note {
+  padding: var(--space-75) var(--space-200) var(--space-100);
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+
+/* Call to action */
+.term-cta {
+  display: grid;
+  gap: 10px;
+  padding: var(--space-200);
+}
+
+.term-cta__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.term-cta p {
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
+.term-cta__button { justify-content: center; width: 100%; }
+
+.term-soon {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-75);
+  padding: 10px 12px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-xl);
+  color: var(--color-text-faint);
+  font-size: 12px;
+  cursor: not-allowed;
+}
+
+.term-cta .term-disclaimer {
+  color: var(--color-text-faint);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.term-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-75);
+}
+
+.term-credit a { color: inherit; }
+
+@media (min-width: 900px) {
+  .term {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas:
+      "markets markets"
+      "center right";
+    align-items: start;
+  }
+
+  .term-markets { grid-area: markets; }
+
+  .term-center {
+    grid-area: center;
+    display: grid;
+    gap: var(--space-100);
+    min-width: 0;
+  }
+
+  .term-right {
+    grid-area: right;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-100);
+    min-width: 0;
+  }
+
+  .term-chart { height: 460px; }
+  .term-activity .term-feed { max-height: 320px; }
+  .term-agents__list { max-height: 420px; }
+}
+
+@media (min-width: 1280px) {
+  .term {
+    grid-template-columns: 210px minmax(0, 1fr) 320px;
+    grid-template-areas: "markets center right";
+  }
+
+  .term-markets {
+    position: sticky;
+    top: var(--space-100);
+  }
+
+  .term-markets__list {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .term-market { min-width: 0; }
+  .term-chart { height: min(560px, calc(100vh - 330px)); min-height: 400px; }
+}
+
+/* Link from /markets to Zolva Terminal, under the crypto list. */
+.markets-terminal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  margin-top: var(--space-200);
+  padding: var(--space-100) var(--space-200);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  background: var(--color-surface);
+  color: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: none;
+  transition: background var(--duration-micro) var(--ease-out-expo);
+}
+
+.markets-terminal:hover { background: var(--color-tint); }
+.markets-terminal i { margin-left: auto; }

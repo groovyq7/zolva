@@ -52,8 +52,8 @@ One page, `/trade/[market]` (Lighter RH perps only: the 6 markets of the Vol Tre
    **Built in v0 with a limit (2026-12-14):** the Studio and agent creation accept averages up to 168 hours and
    volatility windows of 72 or 168 hours (`lib/engine/rules.ts`, `lib/agents/position-settings.ts`), so the real
    Vol Trend (1,200 hour average, 720 hour volatility) cannot be made there. v0 prefills the same rule on 168 hour
-   windows and says in the Studio that it is not the Tested version. Owner decision: let paper users pick the
-   1,200 hour average (engine change), or keep the 168 hour version.
+   windows and says in the Studio that it is not the Tested version. **Owner decision 2026-12-14: keep the 168 hour
+   version** (no engine change for the terminal).
 4. **Market switcher and per-market agent leaderboard.**
 
 v0 needs no real money work, no new secrets and no migrations (unless step 5 below needs a cache table).

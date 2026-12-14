@@ -120,3 +120,10 @@ Open: try TensorGrid media for the next video (X session); see their live receip
 
 Reply (owner sends):
 > Sounds good, and good luck with the wild card! Sunday announce, Monday delivery works for us. Two quick ones so we get it right: what time on Sunday suits you, and should our post say it's live now or that it lands Monday?
+
+## 2026-12-14: announcement and delivery both today (Monday)
+- The owner sent: "good luck with the wild card! Ok. Monday delivery works for us."
+- TensorGrid replied: "we have done the work. Saturday isnt that great and sunday wont be good to deliver. So, monday we go".
+- So the announcement and the delivery are both **Monday Dec 14**. Their side starts around 14:00–15:00 UTC (21:00–22:00 WIB). The Sunday-time question is no longer needed.
+- Short DM (owner sends):
+> Monday it is 🙌 Could you give us a quick ping when your side is live? We'll post right after and tag you. Video and text are ready on our end.

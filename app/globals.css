@@ -13872,6 +13872,31 @@ td .leaderboard__pnl {
 
 .term-agent:hover { background: var(--color-tint); }
 
+/* Shown while the browser loads this hour's panel (the server had not built it yet). */
+.term-loading { animation: term-pulse 1.4s ease-in-out infinite; }
+
+@keyframes term-pulse {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .term-loading { animation: none; }
+}
+
+/* "Copy to Studio" sits under the agent row, outside its proof link (links cannot nest). */
+.term-agent__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-purple-rich);
+  text-decoration: none;
+}
+
+.term-agent__copy:hover { text-decoration: underline; }
+
 .term-agent__name {
   display: flex;
   flex-wrap: wrap;

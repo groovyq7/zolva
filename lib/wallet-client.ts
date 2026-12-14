@@ -10,16 +10,14 @@ type Eip1193Provider = {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
 };
 
-declare global {
-  interface Window {
-    ethereum?: Eip1193Provider;
-  }
-}
+// The injected wallet, typed here rather than with a global `Window.ethereum`: Privy's types declare that property as
+// `any`, and two global declarations with different types fail the type check depending on file order.
+const injectedWallet = (): Eip1193Provider | undefined => (window as Window & { ethereum?: Eip1193Provider }).ethereum;
 
 export class WalletError extends Error {}
 
 export function hasInjectedWallet(): boolean {
-  return typeof window !== "undefined" && Boolean(window.ethereum);
+  return typeof window !== "undefined" && Boolean(injectedWallet());
 }
 
 /**
@@ -29,7 +27,7 @@ export function hasInjectedWallet(): boolean {
  * the user, or an empty message when the user just closed the prompt.
  */
 export async function signInWithWallet(): Promise<string> {
-  const ethereum = window.ethereum;
+  const ethereum = injectedWallet();
   if (!ethereum) {
     throw new WalletError("No wallet found in this browser. Install MetaMask, Rabby or Coinbase Wallet, or open Zolva in your wallet's browser.");
   }
@@ -72,7 +70,7 @@ export async function signInWithWallet(): Promise<string> {
  * membership state; throws WalletError like signInWithWallet.
  */
 export async function linkExtraWallet<T>(account: string): Promise<T> {
-  const ethereum = window.ethereum;
+  const ethereum = injectedWallet();
   if (!ethereum) throw new WalletError("No wallet found in this browser. Open Zolva in a browser with MetaMask, Rabby or Coinbase Wallet.");
   try {
     const [wallet] = (await ethereum.request({ method: "eth_requestAccounts" })) as string[];
@@ -109,7 +107,7 @@ export function burnCall(burnAddress: string, raw: bigint): `0x${string}` {
  * user closed the prompt). `failure` is the message for anything else.
  */
 export async function sendFromBrowserWallet(to: string, data: `0x${string}`, failure: string, value?: bigint): Promise<`0x${string}`> {
-  const ethereum = window.ethereum;
+  const ethereum = injectedWallet();
   if (!ethereum) throw new WalletError("No wallet found in this browser.");
   try {
     const [from] = (await ethereum.request({ method: "eth_requestAccounts" })) as string[];

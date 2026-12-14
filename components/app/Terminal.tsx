@@ -72,29 +72,40 @@ function useLiveStats(markets: readonly TerminalMarket[], everyMs: number): Reco
 }
 
 /** Re-reads the panel once the next hourly snapshot exists (agents decide once an hour). */
-function useHourlyPanel(symbol: string, initial: TerminalPanel | null): TerminalPanel | null {
-  // A refresh is kept only while the server's panel is the one it replaced: a new page (market) starts from its own.
-  const [refreshed, setRefreshed] = useState<{ from: TerminalPanel | null; panel: TerminalPanel } | null>(null);
+/**
+ * The panel, refreshed when the next hourly snapshot is due. With `pending` (the server had no snapshot yet this
+ * hour) the first load runs at once, and `loading` is true until it answers.
+ */
+function useHourlyPanel(symbol: string, initial: TerminalPanel | null, pending: boolean): { panel: TerminalPanel | null; loading: boolean } {
+  // Results are kept only while the server's panel is the one they replaced: a new page (market) starts from its own.
+  const [refreshed, setRefreshed] = useState<{ from: TerminalPanel | null; panel: TerminalPanel | null } | null>(null);
   useEffect(() => {
     let timer = 0;
+    let first = pending;
     const schedule = () => {
+      const delay = first ? 0 : (secondsToNextPanel(Date.now() / 1000) + 5) * 1000;
+      first = false;
       timer = window.setTimeout(async () => {
+        let next: TerminalPanel | null = null;
         try {
           const response = await fetch(`/api/terminal/${symbol}`);
-          if (response.ok) {
-            const next = (await response.json()) as TerminalPanel;
-            setRefreshed({ from: initial, panel: next });
-          }
+          if (response.ok) next = (await response.json()) as TerminalPanel;
         } catch {
           // Keep the last panel; try again next hour.
         }
+        // A failed first load ends the loading state (the panel then says it is unavailable); a failed refresh keeps the last panel.
+        setRefreshed((previous) => {
+          const last = previous?.from === initial ? previous.panel : initial;
+          return { from: initial, panel: next ?? last };
+        });
         schedule();
-      }, (secondsToNextPanel(Date.now() / 1000) + 5) * 1000);
+      }, delay);
     };
     schedule();
     return () => window.clearTimeout(timer);
-  }, [symbol, initial]);
-  return refreshed && refreshed.from === initial ? refreshed.panel : initial;
+  }, [symbol, initial, pending]);
+  const current = refreshed && refreshed.from === initial ? refreshed : null;
+  return { panel: current ? current.panel : initial, loading: pending && current === null };
 }
 
 const signedPct = (value: number, digits = 2) => percent(value, { digits });
@@ -120,9 +131,12 @@ function TradeChip({ trade }: { trade: TradeView }) {
   return <SideChip side={side} label={sideWord(trade.side).replace(/^./, (letter) => letter.toUpperCase())} />;
 }
 
+/** "48 hours" or "7 days": how far back the markers and recent trades reach. */
+const windowLabel = (hours: number) => (hours % 24 === 0 && hours > 48 ? `${hours / 24} days` : `${hours} hours`);
+
 function AgentRow({ agent }: { agent: AgentView }) {
   return (
-    <li>
+    <li className="term-agent-row">
       <Link className="term-agent" href={agent.proof}>
         <span className="term-agent__name">
           {agent.name}
@@ -136,11 +150,17 @@ function AgentRow({ agent }: { agent: AgentView }) {
           <b className={toneOf(agent.vsHoldingPts)}>{points(agent.vsHoldingPts)}</b> vs holding
         </span>
       </Link>
+      {agent.copy && (
+        <Link className="term-agent__copy" href={agent.copy} title={`Start a paper agent from the rules of ${agent.name}`}>
+          <i className="ph ph-copy" aria-hidden="true" />
+          Copy to Studio
+        </Link>
+      )}
     </li>
   );
 }
 
-function ZolvaSays({ market, panel, price }: { market: TerminalMarket; panel: TerminalPanel | null; price: number | null }) {
+function ZolvaSays({ market, panel, price, loading }: { market: TerminalMarket; panel: TerminalPanel | null; price: number | null; loading: boolean }) {
   const signal = panel?.market.signal ?? null;
   const asOf = panel?.asOf ? Date.parse(panel.asOf) / 1000 : null;
   const decimals = market.priceDecimals;
@@ -158,7 +178,9 @@ function ZolvaSays({ market, panel, price }: { market: TerminalMarket; panel: Te
           </span>
         )}
       </div>
-      {!signal ? (
+      {loading ? (
+        <p className="term-muted term-loading" aria-busy="true">Reading this hour&apos;s Vol Trend regime…</p>
+      ) : !signal ? (
         <p className="term-muted">The Vol Trend signal is not available right now. The chart still loads from Lighter.</p>
       ) : (
         <div className={`term-regime term-regime--${signal.tone}`}>
@@ -196,7 +218,7 @@ function ZolvaSays({ market, panel, price }: { market: TerminalMarket; panel: Te
 
 type Tab = "decisions" | "trades";
 
-function ActivityTabs({ panel }: { panel: TerminalPanel | null }) {
+function ActivityTabs({ panel, loading }: { panel: TerminalPanel | null; loading: boolean }) {
   const [tab, setTab] = useState<Tab>("decisions");
   const decisions = panel?.market.decisions ?? [];
   const trades = (panel?.market.trades ?? []).slice(0, 30);
@@ -213,7 +235,9 @@ function ActivityTabs({ panel }: { panel: TerminalPanel | null }) {
           Positions <span className="term-faint">· v1</span>
         </button>
       </div>
-      {tab === "decisions" ? (
+      {loading ? (
+        <p className="term-empty term-loading" aria-busy="true">Loading agent activity…</p>
+      ) : tab === "decisions" ? (
         decisions.length ? (
           <ul className="term-feed">
             {decisions.map((decision) => (
@@ -244,15 +268,15 @@ function ActivityTabs({ panel }: { panel: TerminalPanel | null }) {
           ))}
         </ul>
       ) : (
-        <p className="term-empty">No agent traded this market in the last {Math.round((panel?.tradeHours ?? 168) / 24)} days.</p>
+        <p className="term-empty">No agent traded this market in the last {windowLabel(panel?.tradeHours ?? 48)}.</p>
       )}
     </section>
   );
 }
 
 /** Zolva Terminal v0: read-only. No orders, no real money; manual orders on the user's own Lighter account are v1. */
-export function Terminal({ market, panel: initialPanel }: { market: TerminalMarket; panel: TerminalPanel | null }) {
-  const panel = useHourlyPanel(market.symbol, initialPanel);
+export function Terminal({ market, panel: initialPanel, pending = false }: { market: TerminalMarket; panel: TerminalPanel | null; pending?: boolean }) {
+  const { panel, loading } = useHourlyPanel(market.symbol, initialPanel, pending);
   const [timeframe, setTimeframe] = useState<Timeframe>("1h");
   const [showTrades, setShowTrades] = useState(true);
   // The open market every 5 seconds, the list every 30.
@@ -336,19 +360,21 @@ export function Terminal({ market, panel: initialPanel }: { market: TerminalMark
           </div>
           <TerminalChart market={market} timeframe={timeframe} live={live} trades={panel?.market.trades ?? []} showTrades={showTrades} />
           <p className="term-chart-legend">
-            Markers: L long · S short · C cover · X close, from published Zolva agents over the last {Math.round((panel?.tradeHours ?? 168) / 24)} days. Hover a marker for the agent&apos;s reason.
+            Markers: L long · S short · C cover · X close, from published Zolva agents over the last {windowLabel(panel?.tradeHours ?? 48)}. Hover a marker for the agent&apos;s reason.
           </p>
         </section>
 
-        <ActivityTabs panel={panel} />
+        <ActivityTabs panel={panel} loading={loading} />
       </div>
 
       <aside className="term-right" aria-label="Zolva says">
-        <ZolvaSays market={market} panel={panel} price={live?.price ?? null} />
+        <ZolvaSays market={market} panel={panel} price={live?.price ?? null} loading={loading} />
 
         <section className="term-panel term-agents">
           <div className="term-panel__title">Agents on {market.symbol} · vs holding</div>
-          {agents.length ? (
+          {loading ? (
+            <p className="term-muted term-loading" aria-busy="true">Loading Zolva&apos;s agents on {market.symbol}…</p>
+          ) : agents.length ? (
             <ul className="term-agents__list">
               {agents.map((agent) => (
                 <AgentRow key={agent.id} agent={agent} />

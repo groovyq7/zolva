@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { candlesUrl, fillSecond, formatPrice, markersFor, timeframeOf, toBars, withLivePrice } from "./chart.ts";
 import type { TradeView } from "./panel.ts";
-import { volTrendStudioHref, volTrendTemplate } from "./studio-preset.ts";
+import { canCopyToStudio, studioVolTrendRules, volTrendStudioHref, volTrendTemplate } from "./studio-preset.ts";
 import { VOL_TREND_1200_LS } from "../agents/house.ts";
 import { parsePositionSettings } from "../agents/position-settings.ts";
 import { isTested } from "../agents/tested.ts";
@@ -113,5 +113,17 @@ describe("volTrendTemplate", () => {
   it("refuses markets the terminal does not list", () => {
     expect(volTrendTemplate("HYPE-PERP")).toBeNull();
     expect(volTrendStudioHref("BTC-PERP")).toBe("/studio?preset=vol-trend&market=BTC-PERP");
+  });
+});
+
+describe("canCopyToStudio", () => {
+  const base = { live: false, strategy: "custom", venue: "perps" as const, tokenAddresses: ["lighter:1"] };
+  it("copies a paper agent whose rules and sizing the Studio can set", () => {
+    expect(canCopyToStudio({ ...base, params: { rules: studioVolTrendRules(), sizing: { kind: "volTarget", targetPct: 20, hours: 168 } } })).toBe(true);
+  });
+  it("does not copy the real Vol Trend (1,200 hour average, 720 hour sizing) or live agents", () => {
+    expect(canCopyToStudio({ ...base, params: { rules: VOL_TREND_1200_LS } })).toBe(false);
+    expect(canCopyToStudio({ ...base, params: { rules: studioVolTrendRules(), sizing: { kind: "volTarget", targetPct: 20, hours: 720 } } })).toBe(false);
+    expect(canCopyToStudio({ ...base, live: true, params: { rules: studioVolTrendRules() } })).toBe(false);
   });
 });

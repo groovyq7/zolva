@@ -35,6 +35,7 @@ const agent = (overrides: Partial<AgentInput> = {}): AgentInput => ({
   returnPct: 6.634,
   edge: 19.181,
   maxDrawdownPct: 5.814,
+  copyable: false,
   ...overrides,
 });
 
@@ -128,7 +129,7 @@ describe("buildSnapshot", () => {
       ["Lab · Vol Trend Portfolio 2x", "Tested", "short"],
       ["XYZ BTC", "Community", "flat"],
     ]);
-    expect(btc[1]).toMatchObject({ returnPct: 6.63, vsHoldingPts: 19.18, maxDrawdownPct: 5.81, proof: "/agents/a1/proof" });
+    expect(btc[1]).toMatchObject({ returnPct: 6.63, vsHoldingPts: 19.18, maxDrawdownPct: 5.81, proof: "/agents/a1/proof", copy: null });
     // Position side is per market: XYZ BTC is long ETH, not BTC.
     expect(snapshot.markets["ETH-PERP"].agents.find((row) => row.id === "u1")).toBeUndefined();
   });

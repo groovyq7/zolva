@@ -96,6 +96,17 @@ export async function cachedBody<T>(key: string, maxAge: number, load: () => Pro
 }
 
 /**
+ * cachedBody's stored value without building it: "miss" when the edge cache has none yet, null outside the Workers
+ * runtime (no edge cache, so the caller should just build). Lets a page render at once and load the rest after.
+ */
+export async function peekCachedBody<T>(key: string): Promise<{ body: T } | "miss" | null> {
+  const cache = edgeCache();
+  if (!cache) return null;
+  const cached = await cache.match(new Request(`https://cache.zolvaagent.app/public-api/${key}`));
+  return cached ? { body: (await cached.json()) as T } : "miss";
+}
+
+/**
  * Runs a public GET handler with the limit and the cache. The handler returns the JSON
  * body, or null for "not found". maxAge is how long (seconds) a response may be reused.
  */

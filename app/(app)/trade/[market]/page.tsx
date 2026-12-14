@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { Terminal } from "@/components/app/Terminal";
 import { terminalMarketOf } from "@/lib/terminal/markets";
-import { getTerminalPanel } from "@/lib/terminal/panel-data";
+import { peekTerminalPanel } from "@/lib/terminal/panel-data";
 
 export const dynamic = "force-dynamic";
 
@@ -27,11 +27,14 @@ export default async function TradePage({ params }: PageProps<"/trade/[market]">
   // One spelling per market, so the edge cache and links agree.
   if (segment !== market.symbol) redirect(`/trade/${market.symbol}`);
   let panel = null;
+  let pending = false;
   try {
-    panel = await getTerminalPanel(market.symbol);
+    const peeked = await peekTerminalPanel(market.symbol);
+    pending = peeked === "pending";
+    panel = peeked === "pending" ? null : peeked;
   } catch (cause) {
     // The chart still works from Lighter without the panel; the panel says it is unavailable.
     console.error("terminal page panel", market.symbol, cause);
   }
-  return <Terminal market={market} panel={panel} />;
+  return <Terminal market={market} panel={panel} pending={pending} />;
 }

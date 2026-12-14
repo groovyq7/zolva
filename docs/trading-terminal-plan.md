@@ -60,6 +60,10 @@ v0 needs no real money work, no new secrets and no migrations (unless step 5 bel
 
 ### v1 (target: late January / February): manual orders on the user's own Lighter account
 
+**Owner 2026-12-14: postponed ("tunda v1, perkuat v0 dulu").** Lighter refused this machine's region on its websocket
+("restricted jurisdiction"), so orders from the browser may be refused there too, and v1's audience would be the
+regions Lighter allows. v0.1 strengthens the agent layer first.
+
 - The user connects their own Lighter RH account. Lighter API keys are created and signed **in the browser** with
   Lighter's WASM signer, kept on the user's device. Zolva's server never sees that key.
 - Orders, TP/SL, close and positions are sent straight from the browser to Lighter. That means the user's own IP:
@@ -136,6 +140,14 @@ number of visitors. Row for `docs/real-money-users-plan.md` 6a (that file is not
 
 If that is too much: 70% is `agent_activity`'s 7 day window. Cutting chart markers to 48 hours brings a build to
 about 100 KB; a dedicated perps-only trades function would cut it further but needs a migration (not in v0).
+
+### v0.1 (2026-12-14): markers cut to 48 hours
+
+Measured again with the same queries: `agent_activity` for 48 hours is 41,668 bytes, `agents` params (now also
+leverage, for "Copy to Studio") 19,542, the rest unchanged. **≈ 102 KB per build**, ≈ 2.4 MB a day per data center,
+≈ 0.07 GB a month per data center (half of v0). The share card reads the same cached snapshot, so a shared link adds
+no read. On a cold hour the page no longer builds the snapshot before its first byte: it renders at once (chart from
+Lighter) and the browser loads `/api/terminal/<market>`, which builds it once, as before.
 
 ## 6. Costs and income (checked 2026-12-14)
 

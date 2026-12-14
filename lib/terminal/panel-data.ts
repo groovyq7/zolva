@@ -4,11 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isHouseOwner } from "@/lib/agents/house";
 import { isTested } from "@/lib/agents/tested";
-import { cachedBody } from "@/lib/public-api/http";
+import { cachedBody, peekCachedBody } from "@/lib/public-api/http";
 import { volTrendDetailBody } from "@/lib/public-api/signals-data";
 import { db } from "@/lib/supabase";
 
 import { TERMINAL_MARKETS } from "./markets";
+import { canCopyToStudio } from "./studio-preset";
 import { buildSnapshot, panelHourKey, panelOf, tradesOnTerminalMarkets, type AgentInput, type DecisionInput, type PositionInput, type TerminalPanel, type TerminalSnapshot } from "./panel";
 
 /**
@@ -25,7 +26,8 @@ import { buildSnapshot, panelHourKey, panelOf, tradesOnTerminalMarkets, type Age
  */
 
 /** Hours of trades kept for chart markers and "Recent trades". */
-export const TRADE_HOURS = 168;
+// 48 hours, not 7 days: the 7 day read was 142 KB of the 202 KB a build cost (plan section 5).
+export const TRADE_HOURS = 48;
 
 const ADDRESSES = TERMINAL_MARKETS.map((market) => market.tokenAddress);
 
@@ -59,10 +61,10 @@ async function loadAgents(client: SupabaseClient, symbols: Map<string, string>):
   // Only the parts isTested reads, not the whole params (structure agents carry large setups).
   const params = await client
     .from("agents")
-    .select("id, rules:params->rules, sizing:params->sizing, stop_loss_pct:params->stop_loss_pct, max_position_pct:params->max_position_pct, portfolio:params->portfolio, venue:params->>venue, strategy")
+    .select("id, rules:params->rules, sizing:params->sizing, leverage:params->leverage, stop_loss_pct:params->stop_loss_pct, max_position_pct:params->max_position_pct, portfolio:params->portfolio, venue:params->>venue, strategy")
     .in("id", rows.map((row) => row.id));
   if (params.error) throw new Error(`Loading terminal agent settings failed: ${params.error.message}`);
-  type ParamsRow = { id: string; strategy: string; venue: string | null; rules: unknown; sizing: unknown; stop_loss_pct: unknown; max_position_pct: unknown; portfolio: { leverage?: unknown } | null };
+  type ParamsRow = { id: string; strategy: string; venue: string | null; rules: unknown; sizing: unknown; leverage: unknown; stop_loss_pct: unknown; max_position_pct: unknown; portfolio: { leverage?: unknown } | null };
   const paramsOf = new Map((params.data as ParamsRow[]).map((row) => [row.id, row]));
 
   const agents = rows.map((row): AgentInput => {
@@ -89,6 +91,15 @@ async function loadAgents(client: SupabaseClient, symbols: Map<string, string>):
       returnPct,
       edge: returnPct - holdPct,
       maxDrawdownPct: Number(row.max_drawdown) * 100,
+      copyable:
+        settings !== undefined &&
+        canCopyToStudio({
+          live: row.mode === "live",
+          strategy: settings.strategy,
+          venue: settings.venue === "perps" ? "perps" : "spot",
+          tokenAddresses: row.token_addresses,
+          params: { rules: settings.rules, sizing: settings.sizing, leverage: settings.leverage },
+        }),
     };
   });
   return { agents, lastTs: new Map(rows.filter((row) => row.last_ts).map((row) => [row.id, row.last_ts!])) };
@@ -159,9 +170,10 @@ export async function buildTerminalSnapshot(client: SupabaseClient = db()): Prom
 }
 
 /** The snapshot for this hour bucket, from the edge cache when another visitor already built it. */
+const snapshotKey = () => `terminal/v2/${panelHourKey(Math.floor(Date.now() / 1000))}`;
+
 export async function getTerminalSnapshot(): Promise<TerminalSnapshot> {
-  const hour = panelHourKey(Math.floor(Date.now() / 1000));
-  const snapshot = await cachedBody(`terminal/v1/${hour}`, 3600, () => buildTerminalSnapshot());
+  const snapshot = await cachedBody(snapshotKey(), 3600, () => buildTerminalSnapshot());
   if (!snapshot) throw new Error("Building the terminal snapshot failed");
   return snapshot;
 }
@@ -169,4 +181,16 @@ export async function getTerminalSnapshot(): Promise<TerminalSnapshot> {
 /** One market's panel, or null for a market the terminal does not list. */
 export async function getTerminalPanel(symbol: string): Promise<TerminalPanel | null> {
   return panelOf(await getTerminalSnapshot(), symbol);
+}
+
+/**
+ * The page's first render: this hour's panel if the data center already built the snapshot, or "pending" when it
+ * has not (the page then renders at once and the browser loads /api/terminal/<market>, which builds it once). The
+ * page never builds the snapshot itself on a cold hour: a 7 second wait before any pixel is worse than a skeleton.
+ * Outside the Workers runtime (no edge cache) it builds, as before.
+ */
+export async function peekTerminalPanel(symbol: string): Promise<TerminalPanel | null | "pending"> {
+  const peeked = await peekCachedBody<TerminalSnapshot>(snapshotKey());
+  if (peeked === "miss") return "pending";
+  return panelOf(peeked ? peeked.body : await getTerminalSnapshot(), symbol);
 }

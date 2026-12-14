@@ -13,8 +13,9 @@
  * Pure, so it is unit tested.
  */
 import type { StudioTemplate } from "../../components/app/Studio.tsx";
+import { copyBlock } from "../agents/copy.ts";
 import { VOL_TREND_1200_LS } from "../agents/house.ts";
-import type { Indicator, Rules } from "../engine/rules.ts";
+import { parseRules, type Indicator, type Rules } from "../engine/rules.ts";
 import { SIGNAL_SOURCE_AGENT_ID } from "../public-api/signals.ts";
 
 import { terminalMarketOf } from "./markets.ts";
@@ -58,4 +59,22 @@ export function volTrendTemplate(market: string): StudioTemplate | null {
     sizing: { kind: "volTarget", targetPct: 20, hours: STUDIO_AVERAGE_HOURS },
     leverage: null,
   };
+}
+
+/**
+ * Whether "Copy to Studio" (/studio?from=<id>) would rebuild this agent as it trades: the same checks as the agent
+ * pages (copyBlock: paper, published, a Studio strategy, Studio sizing and leverage), plus custom rules the Studio
+ * accepts. Without that last check a 1,200 hour rule would open an empty Studio. Live agents are never copied.
+ */
+export function canCopyToStudio(agent: {
+  live: boolean;
+  strategy: string;
+  venue: "spot" | "perps";
+  tokenAddresses: string[];
+  params: { rules?: unknown; sizing?: unknown; leverage?: unknown };
+}): boolean {
+  // copyBlock reads only how many markets there are, so symbols are not needed here.
+  const summary = { live: agent.live, published: true, strategy: agent.strategy, venue: agent.venue, tokens: agent.tokenAddresses.map((address) => ({ address, symbol: "" })) };
+  if (copyBlock(summary as Parameters<typeof copyBlock>[0], { ...agent.params, venue: agent.venue }) !== null) return false;
+  return agent.strategy !== "custom" || parseRules(agent.params.rules, { venue: agent.venue }).rules !== null;
 }

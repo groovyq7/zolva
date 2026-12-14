@@ -27,6 +27,8 @@ export type AgentInput = {
   /** Return minus holding the same markets, percentage points. */
   edge: number;
   maxDrawdownPct: number;
+  /** The Studio can rebuild this agent exactly ("Copy to Studio"): see canCopyToStudio. */
+  copyable: boolean;
 };
 
 export type PositionInput = { agentId: string; tokenAddress: string; side: "long" | "short" };
@@ -49,6 +51,8 @@ export type AgentView = {
   maxDrawdownPct: number;
   /** Path of the agent's proof page. */
   proof: string;
+  /** Studio link that starts from this agent's rules, on paper; null when the Studio cannot rebuild it. */
+  copy: string | null;
 };
 
 export type TradeView = { ts: number; agentId: string; agentName: string; side: TradeSide; price: number; reasoning: string };
@@ -172,6 +176,7 @@ export function buildSnapshot(input: {
           vsHoldingPts: round(agent.edge),
           maxDrawdownPct: round(agent.maxDrawdownPct),
           proof: `/agents/${agent.id}/proof`,
+          copy: agent.copyable ? `/studio?from=${agent.id}` : null,
         }),
       )
       .sort((a, b) => BADGE_ORDER[a.badge] - BADGE_ORDER[b.badge] || b.vsHoldingPts - a.vsHoldingPts);

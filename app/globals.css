@@ -13967,18 +13967,6 @@ td .leaderboard__pnl {
 .tp-action--short { background: var(--color-loss); }
 .tp-action--ghost { background: var(--color-tint); color: var(--color-text); }
 
-.tp-review {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-}
-
-.tp-review p { margin: 0; line-height: 1.45; }
-.tp-review__actions { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
-
 .tp-summary {
   display: flex;
   flex-direction: column;

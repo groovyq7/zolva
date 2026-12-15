@@ -590,23 +590,21 @@ function OrderForm({ session, market, lastPrice, available }: { session: Lighter
         </div>
       )}
 
-      {review ? (
-        <div className="tp-review" role="alertdialog" aria-label="Confirm order">
-          <p>{review.summary}</p>
-          <p className="tp-note">Real money on your Lighter account. Fees and fills are Lighter&apos;s.</p>
-          <div className="tp-review__actions">
-            <button type="button" className={`tp-action tp-action--${sideWord}`} disabled={busy} onClick={send}>
-              Confirm {sideWord}
-            </button>
-            <button type="button" className="tp-action tp-action--ghost" disabled={busy} onClick={() => setReview(null)}>
-              Edit
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className={`tp-action tp-action--${sideWord}`} disabled={busy || !sizeUsd} onClick={prepare}>
-          Review {sideWord} {market.symbol.replace("-PERP", "")}
-        </button>
+      <button type="button" className={`tp-action tp-action--${sideWord}`} disabled={busy || !sizeUsd} onClick={prepare}>
+        {sideWord === "long" ? "Long" : "Short"} {market.symbol.replace("-PERP", "")}
+      </button>
+      {review && (
+        <ConfirmDialog
+          open
+          onClose={() => setReview(null)}
+          tone={sideWord}
+          title={`${sideWord === "long" ? "Long" : "Short"} ${market.symbol}?`}
+          rows={orderRows(review, ticket(), leverage, market)}
+          note="Real money on your Lighter account. Fees and fills are Lighter's."
+          confirmLabel={`Confirm ${sideWord}`}
+          cancelLabel="Edit"
+          onConfirm={send}
+        />
       )}
       {status && <p className={statusClass(status)}>{status.text}</p>}
 
@@ -619,6 +617,25 @@ function OrderForm({ session, market, lastPrice, available }: { session: Lighter
       </div>
     </div>
   );
+}
+
+/** What the confirm modal lists for a new order: the plan Lighter will get, in plain rows. */
+function orderRows(plan: Extract<OrderPlanResult, { ok: true }>, ticket: OrderTicket, leverage: number, market: TerminalMarket): [string, string][] {
+  const coin = market.symbol.replace(/-PERP$/, "");
+  const price = plan.notionalUsd / plan.base;
+  const rows: [string, string][] = [
+    ["Order", `${ticket.type === "market" ? "Market" : "Limit"} ${ticket.side}`],
+    ["Size", `${plan.base} ${coin}`],
+    ["Value", `≈ ${usd(plan.notionalUsd)}`],
+    [ticket.type === "market" ? "Est. price" : "Limit price", `$${formatPrice(price, market.priceDecimals)}`],
+  ];
+  if (ticket.type === "market") rows.push(["Max slippage", `${MARKET_SLIPPAGE_BPS / 100}%`]);
+  rows.push(["Leverage", `Cross ${leverage}x`], ["Margin", `≈ ${usd(plan.notionalUsd / leverage)}`]);
+  if (ticket.takeProfit) rows.push(["Take profit", `$${formatPrice(ticket.takeProfit, market.priceDecimals)}`]);
+  if (ticket.stopLoss) rows.push(["Stop loss", `$${formatPrice(ticket.stopLoss, market.priceDecimals)}`]);
+  const flags = [ticket.reduceOnly && "Reduce only", ticket.postOnly && "Post only"].filter(Boolean);
+  if (flags.length) rows.push(["Options", flags.join(", ")]);
+  return rows;
 }
 
 // ---------- Order panel (right column) ----------
@@ -868,15 +885,16 @@ export function OrdersTab({ market }: { market: TerminalMarket }) {
 }
 
 /** How many positions the account holds, for the tab label (null before the key or the first read). */
+type ConfirmTone = "primary" | "long" | "short" | "danger";
+
 /**
- * A button that asks in Zolva's own modal (an HTML <dialog>, never the browser's confirm pop-up) before a real-money
- * action: what will happen, then Confirm or back out (the button, Escape or a click outside). The dialog stays open,
- * busy, until the action has been sent.
+ * Zolva's own confirm modal (an HTML <dialog>, never the browser's confirm pop-up) for real-money actions: what will
+ * happen, then back out (the button, Escape or a click outside) or confirm. It stays open, busy, until the action has
+ * been sent. Controlled: the parent opens it (after it has prepared what to show) and hears when it closes.
  */
-function ConfirmButton({
-  label,
-  className,
-  disabled = false,
+function ConfirmDialog({
+  open,
+  onClose,
   tone = "primary",
   title,
   rows,
@@ -885,10 +903,9 @@ function ConfirmButton({
   cancelLabel = "Back",
   onConfirm,
 }: {
-  label: string;
-  className: string;
-  disabled?: boolean;
-  tone?: "primary" | "danger";
+  open: boolean;
+  onClose: () => void;
+  tone?: ConfirmTone;
   title: string;
   rows: [string, string][];
   note: string;
@@ -898,6 +915,12 @@ function ConfirmButton({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
   const close = () => {
     if (!busy) dialogRef.current?.close();
   };
@@ -910,44 +933,59 @@ function ConfirmButton({
       dialogRef.current?.close();
     }
   };
+  const confirmClass = tone === "long" ? " tp-action--long" : tone === "short" || tone === "danger" ? " tp-action--short" : "";
+  return (
+    <dialog
+      ref={dialogRef}
+      className="modal tp-modal"
+      aria-label={title}
+      onClose={onClose}
+      onCancel={(event) => {
+        // Escape while sending would hide the dialog before the result is known.
+        if (busy) event.preventDefault();
+      }}
+      onClick={(event) => {
+        if (event.target === dialogRef.current) close();
+      }}
+    >
+      <div className="modal__body">
+        <h2 className="tp-modal__title">{title}</h2>
+        <dl className="tp-modal__rows">
+          {rows.map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="tp-note">{note}</p>
+        <div className="modal__actions">
+          <button type="button" className="tp-action tp-action--ghost" disabled={busy} onClick={close}>
+            {cancelLabel}
+          </button>
+          <button type="button" className={`tp-action${confirmClass}`} disabled={busy} onClick={confirm}>
+            {busy ? "Sending…" : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+/** A button that opens the confirm modal (Close, Cancel, Withdraw). */
+function ConfirmButton({
+  label,
+  className,
+  disabled = false,
+  ...dialog
+}: { label: string; className: string; disabled?: boolean } & Omit<Parameters<typeof ConfirmDialog>[0], "open" | "onClose">) {
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={className} disabled={disabled} onClick={() => dialogRef.current?.showModal()}>
+      <button type="button" className={className} disabled={disabled} onClick={() => setOpen(true)}>
         {label}
       </button>
-      <dialog
-        ref={dialogRef}
-        className="modal tp-modal"
-        aria-label={title}
-        onCancel={(event) => {
-          // Escape while sending would hide the dialog before the result is known.
-          if (busy) event.preventDefault();
-        }}
-        onClick={(event) => {
-          if (event.target === dialogRef.current) close();
-        }}
-      >
-        <div className="modal__body">
-          <h2 className="tp-modal__title">{title}</h2>
-          <dl className="tp-modal__rows">
-            {rows.map(([name, value]) => (
-              <div key={name}>
-                <dt>{name}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="tp-note">{note}</p>
-          <div className="modal__actions">
-            <button type="button" className="tp-action tp-action--ghost" disabled={busy} onClick={close}>
-              {cancelLabel}
-            </button>
-            <button type="button" className={`tp-action${tone === "danger" ? " tp-action--short" : ""}`} disabled={busy} onClick={confirm}>
-              {busy ? "Sending…" : confirmLabel}
-            </button>
-          </div>
-        </div>
-      </dialog>
+      <ConfirmDialog {...dialog} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }

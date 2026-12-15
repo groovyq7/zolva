@@ -288,9 +288,22 @@ function AgentsList({ market, panel, loading }: { market: TerminalMarket; panel:
 }
 
 /** Your Lighter positions and orders, then what Zolva's agents do on this market. */
-function BottomTabs({ market, panel, loading, prices }: { market: TerminalMarket; panel: TerminalPanel | null; loading: boolean; prices: Record<number, number> }) {
+function BottomTabs({
+  market,
+  panel,
+  loading,
+  prices,
+  chosen,
+  onChoose,
+}: {
+  market: TerminalMarket;
+  panel: TerminalPanel | null;
+  loading: boolean;
+  prices: Record<number, number>;
+  chosen: Tab | null;
+  onChoose: (tab: Tab) => void;
+}) {
   const positions = usePositionCount();
-  const [chosen, setChosen] = useState<Tab | null>(null);
   // Until the visitor picks a tab: their positions when they have any, otherwise what the agents decided.
   const tab: Tab = chosen ?? (positions ? "positions" : "decisions");
   const agents = panel?.market.agents.length ?? 0;
@@ -302,10 +315,10 @@ function BottomTabs({ market, panel, loading, prices }: { market: TerminalMarket
     { id: "agents", label: agents ? `Zolva agents (${agents})` : "Zolva agents" },
   ];
   return (
-    <section className="term-bottom" aria-label="Positions, orders and agent activity">
+    <section id="term-bottom" className="term-bottom" aria-label="Positions, orders and agent activity">
       <div className="term-tabs" role="tablist">
         {tabs.map((entry) => (
-          <button key={entry.id} className="term-tab" role="tab" type="button" aria-selected={tab === entry.id} onClick={() => setChosen(entry.id)}>
+          <button key={entry.id} className="term-tab" role="tab" type="button" aria-selected={tab === entry.id} onClick={() => onChoose(entry.id)}>
             {entry.label}
           </button>
         ))}
@@ -371,10 +384,36 @@ function MarketPicker({ market, stats, overview }: { market: TerminalMarket; sta
   );
 }
 
-/** One line of what Zolva's rule says on this market; the full reasoning opens under it. */
-function SaysStrip({ market, panel, price, loading }: { market: TerminalMarket; panel: TerminalPanel | null; price: number | null; loading: boolean }) {
+/** How many of the published agents on this market hold each side now, largest first (empty sides left out). */
+function agentSides(panel: TerminalPanel | null): { side: "long" | "short" | "flat"; count: number }[] {
+  const counts = { short: 0, long: 0, flat: 0 };
+  for (const agent of panel?.market.agents ?? []) counts[agent.side] += 1;
+  return (["short", "long", "flat"] as const)
+    .map((side) => ({ side, count: counts[side] }))
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count);
+}
+
+/**
+ * One line of what Zolva's Vol Trend rule says on this market, and next to it what the published agents hold, so the
+ * rule reads as one voice among them. The full reasoning opens under it; the agent count opens the agents tab.
+ */
+function SaysStrip({
+  market,
+  panel,
+  price,
+  loading,
+  onAgents,
+}: {
+  market: TerminalMarket;
+  panel: TerminalPanel | null;
+  price: number | null;
+  loading: boolean;
+  onAgents: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const signal = panel?.market.signal ?? null;
+  const sides = agentSides(panel);
   return (
     <section className={`term-strip${signal ? ` term-strip--${signal.tone}` : ""}`} aria-label="Zolva says">
       <div className="term-strip__line">
@@ -389,6 +428,16 @@ function SaysStrip({ market, panel, price, loading }: { market: TerminalMarket; 
           </>
         ) : (
           <span className="term-muted">The Vol Trend signal is not available right now.</span>
+        )}
+        {sides.length > 0 && (
+          <button type="button" className="term-strip__agents" onClick={onAgents} title="What Zolva's published agents on this market hold now">
+            <span className="term-strip__agents-label">Agents</span>
+            {sides.map((entry) => (
+              <span key={entry.side} className={`term-strip__count term-strip__count--${entry.side}`}>
+                {entry.count} {entry.side}
+              </span>
+            ))}
+          </button>
         )}
         {signal && (
           <button type="button" className="tp-link term-strip__more" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -424,6 +473,12 @@ export function Terminal({
   const { panel, loading } = useHourlyPanel(market.symbol, initialPanel, pending);
   const [timeframe, setTimeframe] = useState<Timeframe>("1h");
   const [showTrades, setShowTrades] = useState(true);
+  const [bottomTab, setBottomTab] = useState<Tab | null>(null);
+  // The agent count in the Zolva says strip opens the agents tab and brings it into view (it sits below the fold on phones).
+  const showAgents = () => {
+    setBottomTab("agents");
+    document.getElementById("term-bottom")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
   // The open market every 5 seconds, the list every 30.
   const current = useLiveStats([market], 5_000)[market.lighterMarketId] ?? null;
   const all = useLiveStats(TERMINAL_MARKETS, 30_000);
@@ -465,7 +520,7 @@ export function Terminal({
         </dl>
       </header>
 
-      <SaysStrip market={market} panel={panel} price={live?.price ?? null} loading={loading} />
+      <SaysStrip market={market} panel={panel} price={live?.price ?? null} loading={loading} onAgents={showAgents} />
 
       <section className="term-chart-panel" aria-label="Chart">
         <div className="term-toolbar" role="toolbar" aria-label="Timeframe">
@@ -482,7 +537,7 @@ export function Terminal({
         <TerminalChart market={market} timeframe={timeframe} live={live} trades={panel?.market.trades ?? []} showTrades={showTrades} />
       </section>
 
-      <BottomTabs market={market} panel={panel} loading={loading} prices={prices} />
+      <BottomTabs market={market} panel={panel} loading={loading} prices={prices} chosen={bottomTab} onChoose={setBottomTab} />
 
       <aside className="term-side" aria-label={`Trade ${market.symbol}`}>
         <TradePanel market={market} lastPrice={live?.price ?? null} blocked={tradingBlocked} loginMethod={loginMethod} />

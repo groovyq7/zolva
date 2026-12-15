@@ -14026,6 +14026,10 @@ td .leaderboard__pnl {
 .term-trade__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .term-trade__list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
 .term-trade__list .button { grid-row: span 2; padding: 4px 10px; font-size: 12px; }
+.term-trade__funds { display: flex; flex-direction: column; gap: 8px; }
+.term-trade__funds p { margin: 0; line-height: 1.45; }
+.term-trade__funds-box { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--color-border); }
+.term-trade__balance-line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 
 .term-cta .term-disclaimer {
   color: var(--color-text-faint);

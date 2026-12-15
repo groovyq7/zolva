@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { LighterMarket } from "../live/lighter.ts";
+import { decodeFunctionData, erc20Abi } from "viem";
+
 import {
+  depositCalls,
   EXPIRY_MS,
   freeKeySlot,
   KEY_SLOTS,
+  LIGHTER_FUNDS,
   MAX_ORDER_USD,
   ORDER_TYPE,
   parseOpenOrders,
@@ -15,6 +19,8 @@ import {
   signingCall,
   TIF,
   TX,
+  usdgRaw,
+  withdrawArgs,
 } from "./lighter-trade.ts";
 
 // BTC-PERP on Lighter RH: 5 size decimals, 1 price decimal, $10 minimum.
@@ -107,5 +113,36 @@ describe("signingCall", () => {
     expect(new Set(expiries)).toEqual(new Set([now + EXPIRY_MS]));
     expect(call.args.at(-1)).toBe(9);
     expect([5, 15, 25].map((index) => call.args[index])).toEqual(["200", "0", "0"]);
+  });
+});
+
+describe("funds", () => {
+  it("reads USDG amounts in 6 decimals", () => {
+    expect(usdgRaw("25")).toBe(25_000_000n);
+    expect(usdgRaw("1.5")).toBe(1_500_000n);
+    expect(usdgRaw("0")).toBeNull();
+    expect(usdgRaw("1.1234567")).toBeNull();
+    expect(usdgRaw("-3")).toBeNull();
+    expect(usdgRaw("abc")).toBeNull();
+  });
+
+  it("approves exactly the amount, then deposits it to the owner's perps balance", () => {
+    const owner = "0x00000000000000000000000000000000000000aa";
+    const { approve, deposit } = depositCalls(owner, 25_000_000n);
+    expect(approve.to).toBe(LIGHTER_FUNDS.usdg);
+    expect(decodeFunctionData({ abi: erc20Abi, data: approve.data }).args).toEqual([LIGHTER_FUNDS.contract, 25_000_000n]);
+    expect(deposit.to).toBe(LIGHTER_FUNDS.contract);
+    // Selector checked against the Lighter contract on Robinhood Chain.
+    expect(deposit.data.slice(0, 10)).toBe("0x8a857083");
+    expect(deposit.data).toContain(owner.slice(2));
+  });
+
+  it("builds withdraw arguments in the signer's order", () => {
+    expect(withdrawArgs(56465, 1_500_000n, 7)).toEqual([56465, 3, 0, "1500000", 7]);
+  });
+
+  it("skips public pool accounts", () => {
+    const body = { sub_accounts: [{ index: 9, account_type: 0, collateral: "5" }, { index: 281474976710654, account_type: 3, collateral: "1" }] };
+    expect(parseOwnedAccounts(body)).toEqual([{ index: 9, collateral: 5 }]);
   });
 });

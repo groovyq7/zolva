@@ -17,9 +17,11 @@
  * - Key slots 0-3 and 157 are Lighter's own on RH; `apikeys?api_key_index=255` lists the slots in use.
  *   ChangePubKey replaces whatever key is in a slot, so Zolva only ever takes a free one.
  */
+import { encodeFunctionData, erc20Abi, parseUnits } from "viem";
+
 import type { LighterMarket } from "../live/lighter.ts";
 
-export const TX = { changePubKey: 8, createOrder: 14, cancelOrder: 15, updateLeverage: 20, createGroupedOrders: 28 } as const;
+export const TX = { changePubKey: 8, withdraw: 13, createOrder: 14, cancelOrder: 15, updateLeverage: 20, createGroupedOrders: 28 } as const;
 export const GROUPING = { oto: 1, otoco: 3 } as const;
 export const ORDER_TYPE = { limit: 0, market: 1, stopLoss: 2, takeProfit: 4 } as const;
 export const TIF = { ioc: 0, gtt: 1, postOnly: 2 } as const;
@@ -59,6 +61,8 @@ export function parseOwnedAccounts(body: unknown): LighterSubAccount[] {
   const raw = (body as { sub_accounts?: { index?: unknown; collateral?: unknown }[] } | null)?.sub_accounts;
   if (!Array.isArray(raw)) return [];
   return raw
+    // account_type 0 is a trading account (main or sub-account); others (public pools) are skipped.
+    .filter((account) => Number((account as { account_type?: unknown }).account_type ?? 0) === 0)
     .map((account) => ({ index: Number(account.index), collateral: Number(account.collateral) }))
     .filter((account) => Number.isInteger(account.index) && account.index >= 0);
 }
@@ -314,4 +318,60 @@ export function signingCall(
     txType: TX.createGroupedOrders,
     args: [accountIndex, grouping, orders.length, ...orders.flatMap((order, index) => orderFields(order, firstClientIndex + index, nowMs)), nonce],
   };
+}
+
+/**
+ * Moving USDG between the user's wallet on Robinhood Chain and their Lighter account. Checked on chain 2026-12-15:
+ * the Lighter contract's implementation has deposit(address,uint16,uint8,uint256) (selector 0x8a857083), and
+ * /api/v1/assetDetails lists USDG as asset 3 with 6 decimals at this token address. The first deposit to an address
+ * creates its Lighter account. Withdrawals are signed with the API key and only go back to the owner's own wallet.
+ */
+export const LIGHTER_FUNDS = {
+  contract: "0x94bAB9693Ba2f6358507eFfcbd372b0660AFfF9d",
+  usdg: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+  usdgAssetIndex: 3,
+  /** Route 0 = the perps balance (1 would be spot). */
+  perpsRoute: 0,
+  decimals: 6,
+  /** Lighter's minimum per deposit and per withdrawal. */
+  minUsd: 1,
+} as const;
+
+const depositAbi = [
+  {
+    type: "function",
+    name: "deposit",
+    stateMutability: "payable",
+    inputs: [
+      { name: "_to", type: "address" },
+      { name: "_assetIndex", type: "uint16" },
+      { name: "_routeType", type: "uint8" },
+      { name: "_amount", type: "uint256" },
+    ],
+    outputs: [],
+  },
+] as const;
+
+/** A USDG amount typed by the user, in raw units; null when it is not a positive number with at most 6 decimals. */
+export function usdgRaw(text: string): bigint | null {
+  const clean = text.trim();
+  if (!/^\d+(\.\d{1,6})?$/.test(clean)) return null;
+  const raw = parseUnits(clean, LIGHTER_FUNDS.decimals);
+  return raw > 0n ? raw : null;
+}
+
+/** The two wallet transactions of a deposit: approve exactly this amount, then deposit it to `owner`'s perps balance. */
+export function depositCalls(owner: string, raw: bigint): { approve: { to: string; data: `0x${string}` }; deposit: { to: string; data: `0x${string}` } } {
+  return {
+    approve: { to: LIGHTER_FUNDS.usdg, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [LIGHTER_FUNDS.contract, raw] }) },
+    deposit: {
+      to: LIGHTER_FUNDS.contract,
+      data: encodeFunctionData({ abi: depositAbi, functionName: "deposit", args: [owner as `0x${string}`, LIGHTER_FUNDS.usdgAssetIndex, LIGHTER_FUNDS.perpsRoute, raw] }),
+    },
+  };
+}
+
+/** Arguments for the signer's _signWithdraw(account, asset, route, "amount", nonce), checked against the real signer. */
+export function withdrawArgs(account: number, raw: bigint, nonce: number): [number, number, number, string, number] {
+  return [account, LIGHTER_FUNDS.usdgAssetIndex, LIGHTER_FUNDS.perpsRoute, raw.toString(), nonce];
 }

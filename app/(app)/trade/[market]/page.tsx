@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { Terminal } from "@/components/app/Terminal";
 import { countryFromHeaders, isLiveBlockedCountry } from "@/lib/auth/geo";
+import { LOGIN_METHOD_COOKIE } from "@/lib/auth/session";
 import { terminalMarketOf } from "@/lib/terminal/markets";
 import { peekTerminalPanel } from "@/lib/terminal/panel-data";
 
@@ -40,5 +41,8 @@ export default async function TradePage({ params }: PageProps<"/trade/[market]">
   }
   // Real money trading follows the same country rule as live agents (it includes Lighter's restricted list).
   const tradingBlocked = isLiveBlockedCountry(countryFromHeaders(await headers()));
-  return <Terminal market={market} panel={panel} pending={pending} tradingBlocked={tradingBlocked} />;
+  // Display only: how this login signs (Privy window or browser wallet).
+  const method = (await cookies()).get(LOGIN_METHOD_COOKIE)?.value;
+  const loginMethod = method === "privy" || method === "wallet" ? method : null;
+  return <Terminal market={market} panel={panel} pending={pending} tradingBlocked={tradingBlocked} loginMethod={loginMethod} />;
 }

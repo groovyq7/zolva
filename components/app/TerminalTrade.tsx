@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
+import { useAuth } from "@/components/ui/Providers";
 import type { LighterAccount } from "@/lib/live/lighter";
 import { formatPrice } from "@/lib/terminal/chart";
 import {
+  browserWalletSigner,
   cancelOrder,
   connectAccount,
   forgetSession,
@@ -14,28 +16,52 @@ import {
   readAccount,
   readMarket,
   readOpenOrders,
+  sessionRaw,
   setLeverage,
-  walletAddress,
+  withdrawUsdg,
   type LighterSession,
+  type MessageSigner,
 } from "@/lib/terminal/lighter-browser";
-import { LEVERAGE_CHOICES, MAX_ORDER_USD, planClose, planTicket, type LighterSubAccount, type OpenOrder, type OrderPlanResult, type OrderTicket } from "@/lib/terminal/lighter-trade";
+import {
+  depositCalls,
+  LEVERAGE_CHOICES,
+  LIGHTER_FUNDS,
+  MAX_ORDER_USD,
+  planClose,
+  planTicket,
+  usdgRaw,
+  type LighterSubAccount,
+  type OpenOrder,
+  type OrderPlanResult,
+  type OrderTicket,
+} from "@/lib/terminal/lighter-trade";
 import { TERMINAL_MARKETS, type TerminalMarket } from "@/lib/terminal/markets";
+import { hasInjectedWallet, sendFromBrowserWallet, WalletError } from "@/lib/wallet-client";
 
 /**
- * Zolva Terminal v1: manual orders on the user's own Lighter account, signed in this browser with Lighter's own
- * signer and sent straight to Lighter (lib/terminal/lighter-browser.ts). Zolva's server is not involved.
+ * Zolva Terminal v1: manual orders on the user's own Lighter account. The account belongs to the wallet the user
+ * logged in to Zolva with (the Privy wallet for email and Google logins), so there is no separate "connect" step:
+ * log in, deposit USDG once (the first deposit creates the Lighter account), enable trading with one signed message,
+ * trade. Orders are signed in this browser with Lighter's own signer and sent straight to Lighter
+ * (lib/terminal/lighter-browser.ts); Zolva's server never sees the key or holds the money.
  */
 
-// The key lives in localStorage; React reads it through an external store so server and first render agree (null).
+export type LoginMethod = "privy" | "wallet" | null;
+
+// The key lives in localStorage, one entry per login; React reads it through an external store so server and first
+// render agree (null).
 const sessionListeners = new Set<() => void>();
-let sessionCache: { raw: string | null; value: LighterSession | null } = { raw: null, value: null };
-function sessionSnapshot(): LighterSession | null {
-  const raw = typeof localStorage === "undefined" ? null : localStorage.getItem("zolva_lighter_key_v1");
-  if (raw !== sessionCache.raw) sessionCache = { raw, value: loadSession() };
-  return sessionCache.value;
+const sessionCache = new Map<string, { raw: string | null; value: LighterSession | null }>();
+function sessionSnapshot(address: string): LighterSession | null {
+  const raw = sessionRaw(address);
+  const cached = sessionCache.get(address);
+  if (cached && cached.raw === raw) return cached.value;
+  const value = loadSession(address);
+  sessionCache.set(address, { raw, value });
+  return value;
 }
 const notifySession = () => sessionListeners.forEach((listener) => listener());
-function useSession(): LighterSession | null {
+function useSession(address: string | null): LighterSession | null {
   return useSyncExternalStore(
     (listener) => {
       sessionListeners.add(listener);
@@ -45,52 +71,237 @@ function useSession(): LighterSession | null {
         window.removeEventListener("storage", listener);
       };
     },
-    sessionSnapshot,
+    () => (address ? sessionSnapshot(address) : null),
     () => null,
   );
 }
 
+type Status = { tone: "ok" | "error" | "busy"; text: string } | null;
+
 const usd = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const numberOrUndefined = (text: string) => (text.trim() === "" ? undefined : Number(text));
+const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
+const errorText = (cause: unknown, fallback: string) => (cause instanceof WalletError ? cause.message || "Closed in the wallet." : cause instanceof Error ? cause.message : fallback);
+const statusClass = (status: NonNullable<Status>) => (status.tone === "error" ? "term-trade__error" : status.tone === "busy" ? "term-muted term-loading" : "term-trade__ok");
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function Connect({ blocked }: { blocked: boolean }) {
-  const [agreed, setAgreed] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [choice, setChoice] = useState<{ address: string; accounts: LighterSubAccount[] } | null>(null);
+/** How this login signs and sends: the Privy window for email and Google, the browser wallet for wallet logins. */
+function useWalletActions(address: string, loginMethod: LoginMethod) {
+  const { privy } = useAuth();
+  const privyHandle = () => {
+    const handle = privy();
+    if (!handle) throw new Error("Zolva's wallet is still loading. Try again in a moment.");
+    return handle;
+  };
+  const signMessage: MessageSigner = async (message) => {
+    if (loginMethod !== "privy") return browserWalletSigner(address)(message);
+    return privyHandle().signMessage(address, message, {
+      title: "Enable trading on Lighter",
+      description: "Adds a trading key for this browser to your Lighter account. Free, not a transaction. The key can trade, and can send money back to this wallet only.",
+      buttonText: "Enable trading",
+    });
+  };
+  const send = async (to: string, data: `0x${string}`): Promise<`0x${string}`> => {
+    if (loginMethod === "privy") return privyHandle().sendTransaction(address, to, data);
+    if (!hasInjectedWallet()) throw new Error("No wallet found in this browser. Open Zolva where your wallet is.");
+    return sendFromBrowserWallet(to, data, "The wallet did not send the transaction.");
+  };
+  return { signMessage, send };
+}
 
-  if (blocked) {
-    return <p className="term-muted">Trading on Lighter is not available in your country. The chart, the agents and paper trading stay open.</p>;
+/** Waits for a Robinhood Chain transaction through /api/terminal/wallet (up to about 2 minutes). */
+async function waitForTx(hash: string): Promise<void> {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    await pause(2000);
+    const body = (await fetch(`/api/terminal/wallet?tx=${hash}`)
+      .then((response) => response.json())
+      .catch(() => null)) as { status?: string } | null;
+    if (body?.status === "confirmed") return;
+    if (body?.status === "failed") throw new Error("The transaction failed on chain.");
   }
+  throw new Error("The transaction has not confirmed yet. Check your wallet, then reload.");
+}
 
-  const register = async (address: string, accountIndex: number) => {
-    setBusy("Sign the message in your wallet (free, not a transaction)…");
-    await connectAccount(address, accountIndex);
-    notifySession();
+/** A typed USDG amount: raw units and dollars, or why it cannot be used. */
+function readAmount(text: string, max: number | null, overMax: string): { raw: bigint | null; value: number; problem: string | null } {
+  const raw = usdgRaw(text);
+  const value = raw === null ? 0 : Number(raw) / 10 ** LIGHTER_FUNDS.decimals;
+  let problem: string | null = null;
+  if (text.trim() === "") problem = null;
+  else if (raw === null) problem = "Type an amount in dollars.";
+  else if (value < LIGHTER_FUNDS.minUsd) problem = `Lighter takes at least $${LIGHTER_FUNDS.minUsd}.`;
+  else if (max !== null && value > max) problem = overMax;
+  return { raw, value, problem };
+}
+
+/** Moves USDG from the login wallet to its Lighter account: approve exactly the amount, then deposit. */
+function Deposit({ address, loginMethod, first, onDone }: { address: string; loginMethod: LoginMethod; first: boolean; onDone: () => void }) {
+  const { send } = useWalletActions(address, loginMethod);
+  const [funds, setFunds] = useState<{ usdg: number | null; eth: number | null } | null>(null);
+  const [amount, setAmount] = useState("");
+  const [status, setStatus] = useState<Status>(null);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let stopped = false;
+    fetch("/api/terminal/wallet")
+      .then((response) => (response.ok ? (response.json() as Promise<{ usdg: string | null; ethWei: string | null }>) : null))
+      .then((body) => {
+        if (stopped || !body) return;
+        setFunds({
+          usdg: body.usdg === null ? null : Number(body.usdg) / 10 ** LIGHTER_FUNDS.decimals,
+          eth: body.ethWei === null ? null : Number(body.ethWei) / 1e18,
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      stopped = true;
+    };
+  }, [reload]);
+
+  const { raw, problem } = readAmount(amount, funds?.usdg ?? null, "More than the USDG in your wallet.");
+  const busy = status?.tone === "busy";
+
+  const deposit = async () => {
+    if (raw === null || problem) return;
+    const calls = depositCalls(address, raw);
+    try {
+      setStatus({ tone: "busy", text: "1 of 2: approve USDG for Lighter in your wallet…" });
+      await waitForTx(await send(calls.approve.to, calls.approve.data));
+      setStatus({ tone: "busy", text: "2 of 2: deposit to Lighter in your wallet…" });
+      await waitForTx(await send(calls.deposit.to, calls.deposit.data));
+      setStatus({ tone: "ok", text: first ? "Deposited. Lighter opens your account, usually within a few minutes." : "Deposited. It shows on Lighter within a few minutes." });
+      setAmount("");
+      setReload((value) => value + 1);
+      onDone();
+    } catch (cause) {
+      setStatus({ tone: "error", text: errorText(cause, "The deposit did not go through.") });
+    }
   };
 
-  const start = async () => {
-    setError(null);
+  return (
+    <div className="term-trade__funds">
+      <p className="term-muted">
+        {first ? "Your Lighter account opens with your first deposit. " : ""}
+        Deposit USDG from your Zolva wallet <span className="term-faint">({shortAddress(address)})</span> on Robinhood Chain.
+      </p>
+      <div className="term-trade__balance-line term-faint">
+        <span>In your wallet: {funds === null || funds.usdg === null ? "…" : usd(funds.usdg)} USDG</span>
+        {funds?.eth === 0 && <span className="term-trade__error">No ETH for gas</span>}
+      </div>
+      <div className="term-trade__leverage">
+        <label className="term-trade__field">
+          <span>Amount (USDG)</span>
+          <input inputMode="decimal" placeholder={`min ${LIGHTER_FUNDS.minUsd}`} value={amount} onChange={(event) => setAmount(event.target.value)} />
+        </label>
+        <button type="button" className="button button--primary" disabled={busy || raw === null || problem !== null} onClick={deposit}>
+          Deposit
+        </button>
+      </div>
+      {problem && <p className="term-trade__error">{problem}</p>}
+      {status && <p className={statusClass(status)}>{status.text}</p>}
+    </div>
+  );
+}
+
+/** Sends USDG from the Lighter account back to the login wallet (the only place Lighter pays a key's withdrawal). */
+function Withdraw({ session, available, onDone }: { session: LighterSession; available: number | null; onDone: () => void }) {
+  const [amount, setAmount] = useState("");
+  const [status, setStatus] = useState<Status>(null);
+  const { raw, value, problem } = readAmount(amount, available, "More than your available balance.");
+  const busy = status?.tone === "busy";
+
+  const withdraw = async () => {
+    if (raw === null || problem) return;
+    if (!window.confirm(`Withdraw ${usd(value)} USDG from Lighter to ${session.address}?`)) return;
+    setStatus({ tone: "busy", text: "Signing in this browser and sending to Lighter…" });
     try {
-      setBusy("Connecting your wallet…");
-      const address = await walletAddress();
-      const accounts = await ownedAccounts(address);
-      if (!accounts.length) throw new Error("This wallet has no Lighter account yet. Create and fund one in Lighter's app first, then connect here.");
-      if (accounts.length === 1) await register(address, accounts[0].index);
-      else setChoice({ address, accounts });
+      await withdrawUsdg(session, raw);
+      setAmount("");
+      setStatus({ tone: "ok", text: "Sent. Lighter pays it to your wallet on Robinhood Chain in about 7 minutes." });
+      onDone();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not connect.");
+      setStatus({ tone: "error", text: errorText(cause, "Lighter did not take the withdrawal.") });
+    }
+  };
+
+  return (
+    <div className="term-trade__funds">
+      <p className="term-muted">
+        Back to your Zolva wallet <span className="term-faint">({shortAddress(session.address)})</span>. Lighter only pays a withdrawal to the account&apos;s own wallet.
+      </p>
+      <div className="term-trade__leverage">
+        <label className="term-trade__field">
+          <span>Amount (USDG){available !== null ? ` · ${usd(available)} available` : ""}</span>
+          <input inputMode="decimal" placeholder={`min ${LIGHTER_FUNDS.minUsd}`} value={amount} onChange={(event) => setAmount(event.target.value)} />
+        </label>
+        <button type="button" className="button button--ghost" disabled={busy || raw === null || problem !== null} onClick={withdraw}>
+          Withdraw
+        </button>
+      </div>
+      {problem && <p className="term-trade__error">{problem}</p>}
+      {status && <p className={statusClass(status)}>{status.text}</p>}
+    </div>
+  );
+}
+
+/** Logged in, no key in this browser yet: find the Lighter account, open it with a deposit if needed, enable trading. */
+function Setup({ address, loginMethod }: { address: string; loginMethod: LoginMethod }) {
+  const { signMessage } = useWalletActions(address, loginMethod);
+  const [accounts, setAccounts] = useState<LighterSubAccount[] | null>(null);
+  const [deposited, setDeposited] = useState(0);
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Looks for the account; after a first deposit keeps looking every 10 seconds until Lighter has opened it.
+  useEffect(() => {
+    let stopped = false;
+    let timer: number | undefined;
+    const look = async () => {
+      const found = await ownedAccounts(address);
+      if (stopped) return;
+      setAccounts(found);
+      if (found.length && timer) window.clearInterval(timer);
+    };
+    void look();
+    if (deposited > 0) timer = window.setInterval(() => void look(), 10_000);
+    return () => {
+      stopped = true;
+      if (timer) window.clearInterval(timer);
+    };
+  }, [address, deposited]);
+
+  if (accounts === null) return <p className="term-muted term-loading">Looking for your Lighter account…</p>;
+  if (!accounts.length) {
+    return (
+      <>
+        <Deposit address={address} loginMethod={loginMethod} first onDone={() => setDeposited((value) => value + 1)} />
+        {deposited > 0 && <p className="term-muted term-loading">Waiting for Lighter to open your account…</p>}
+      </>
+    );
+  }
+
+  // The main account comes first; sub-accounts are for later.
+  const account = accounts[0];
+  const enable = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await connectAccount(address, account.index, signMessage);
+      notifySession();
+    } catch (cause) {
+      setError(errorText(cause, "Could not enable trading."));
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
   return (
     <div className="term-trade__connect">
       <p>
-        Trade {""}
-        <b>your own Lighter account</b> from here. Zolva makes a trading key in this browser and your wallet signs it once. Orders go from your browser straight to Lighter;
-        Zolva never sees the key or holds your money.
+        Your Lighter account {account.index} <span className="term-faint">· {usd(account.collateral)}</span> is ready. Enable trading once on this browser: your wallet signs one free message
+        that adds a trading key to the account. Orders go from your browser straight to Lighter; Zolva never sees the key or holds your money.
       </p>
       <ul className="term-trade__risks">
         <li>Real money. Perps can lose more than you expect quickly, especially with leverage.</li>
@@ -100,27 +311,10 @@ function Connect({ blocked }: { blocked: boolean }) {
       <label className="term-trade__check">
         <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} /> I understand and trade at my own risk.
       </label>
-      {choice ? (
-        <div className="term-trade__accounts">
-          <span className="term-faint">Pick the Lighter account to trade:</span>
-          {choice.accounts.map((account) => (
-            <button
-              key={account.index}
-              type="button"
-              className="button button--ghost"
-              disabled={!agreed || busy !== null}
-              onClick={() => register(choice.address, account.index).catch((cause) => setError(cause instanceof Error ? cause.message : "Could not connect.")).finally(() => setBusy(null))}
-            >
-              Account {account.index} · {usd(account.collateral)}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <button type="button" className="button button--primary term-cta__button" disabled={!agreed || busy !== null} onClick={start}>
-          Connect Lighter
-        </button>
-      )}
-      {busy && <p className="term-muted term-loading">{busy}</p>}
+      <button type="button" className="button button--primary term-cta__button" disabled={!agreed || busy} onClick={enable}>
+        Enable trading
+      </button>
+      {busy && <p className="term-muted term-loading">Confirm in the wallet window, then Lighter adds the key (a few seconds)…</p>}
       {error && <p className="term-trade__error">{error}</p>}
     </div>
   );
@@ -137,7 +331,7 @@ function OrderForm({ session, market, lastPrice, onSent }: { session: LighterSes
   const [takeProfit, setTakeProfit] = useState("");
   const [leverage, setLeverageChoice] = useState<number>(1);
   const [review, setReview] = useState<Extract<OrderPlanResult, { ok: true }> | null>(null);
-  const [status, setStatus] = useState<{ tone: "ok" | "error" | "busy"; text: string } | null>(null);
+  const [status, setStatus] = useState<Status>(null);
 
   const ticket = (): OrderTicket => ({
     side,
@@ -163,7 +357,7 @@ function OrderForm({ session, market, lastPrice, onSent }: { session: LighterSes
       setReview(plan);
       setStatus(null);
     } catch (cause) {
-      setStatus({ tone: "error", text: cause instanceof Error ? cause.message : "Could not prepare the order." });
+      setStatus({ tone: "error", text: errorText(cause, "Could not prepare the order.") });
     }
   };
 
@@ -177,7 +371,7 @@ function OrderForm({ session, market, lastPrice, onSent }: { session: LighterSes
       setStatus({ tone: "ok", text: "Sent to Lighter. Positions and orders below update in a few seconds." });
       onSent();
     } catch (cause) {
-      setStatus({ tone: "error", text: cause instanceof Error ? cause.message : "Lighter did not take the order." });
+      setStatus({ tone: "error", text: errorText(cause, "Lighter did not take the order.") });
     }
   };
 
@@ -187,7 +381,7 @@ function OrderForm({ session, market, lastPrice, onSent }: { session: LighterSes
       await setLeverage(session, market.lighterMarketId, leverage);
       setStatus({ tone: "ok", text: `${market.symbol} leverage set to ${leverage}x (cross margin).` });
     } catch (cause) {
-      setStatus({ tone: "error", text: cause instanceof Error ? cause.message : "Could not set leverage." });
+      setStatus({ tone: "error", text: errorText(cause, "Could not set leverage.") });
     }
   };
 
@@ -274,7 +468,7 @@ function OrderForm({ session, market, lastPrice, onSent }: { session: LighterSes
           Review {side === "buy" ? "buy" : "sell"}
         </button>
       )}
-      {status && <p className={status.tone === "error" ? "term-trade__error" : status.tone === "busy" ? "term-muted term-loading" : "term-trade__ok"}>{status.text}</p>}
+      {status && <p className={statusClass(status)}>{status.text}</p>}
     </div>
   );
 }
@@ -296,7 +490,7 @@ function AccountPanel({ session, market, lastPrice, refreshKey }: { session: Lig
         if (nextOrders) setOrders(nextOrders);
         setProblem(null);
       } catch (cause) {
-        if (!stopped) setProblem(cause instanceof Error ? cause.message : "Could not read your Lighter account.");
+        if (!stopped) setProblem(errorText(cause, "Could not read your Lighter account."));
       }
     };
     void load();
@@ -313,7 +507,7 @@ function AccountPanel({ session, market, lastPrice, refreshKey }: { session: Lig
       await work();
       setTimeout(() => setTick((value) => value + 1), 1500);
     } catch (cause) {
-      setProblem(cause instanceof Error ? cause.message : "Lighter did not take it.");
+      setProblem(errorText(cause, "Lighter did not take it."));
     }
   };
 
@@ -379,11 +573,70 @@ function AccountPanel({ session, market, lastPrice, refreshKey }: { session: Lig
   );
 }
 
-/** The "Trade on your own Lighter account" card. */
-export function TerminalTrade({ market, lastPrice, blocked }: { market: TerminalMarket; lastPrice: number | null; blocked: boolean }) {
-  const session = useSession();
+/** Deposit and Withdraw, folded away until asked for. */
+function Funds({ session, loginMethod, onChange }: { session: LighterSession; loginMethod: LoginMethod; onChange: () => void }) {
+  const [open, setOpen] = useState<"deposit" | "withdraw" | null>(null);
+  const [available, setAvailable] = useState<number | null>(null);
+  useEffect(() => {
+    if (open !== "withdraw") return;
+    let stopped = false;
+    readAccount(session.accountIndex)
+      .then((account) => {
+        if (!stopped) setAvailable(account?.available ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      stopped = true;
+    };
+  }, [open, session.accountIndex]);
+  const toggle = (which: "deposit" | "withdraw") => setOpen((current) => (current === which ? null : which));
+  return (
+    <div className="term-trade__funds-box">
+      <div className="term-trade__seg term-trade__seg--small" role="group" aria-label="Funds">
+        <button type="button" aria-pressed={open === "deposit"} onClick={() => toggle("deposit")}>
+          Deposit
+        </button>
+        <button type="button" aria-pressed={open === "withdraw"} onClick={() => toggle("withdraw")}>
+          Withdraw
+        </button>
+      </div>
+      {open === "deposit" && <Deposit address={session.address} loginMethod={loginMethod} first={false} onDone={onChange} />}
+      {open === "withdraw" && <Withdraw session={session} available={available} onDone={onChange} />}
+    </div>
+  );
+}
+
+/** The "Trade on your Lighter account" card: log in to Zolva, deposit, enable once, trade. */
+export function TerminalTrade({ market, lastPrice, blocked, loginMethod }: { market: TerminalMarket; lastPrice: number | null; blocked: boolean; loginMethod: LoginMethod }) {
+  const { address, openLogin } = useAuth();
+  const session = useSession(address);
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = useCallback(() => setTimeout(() => setRefreshKey((value) => value + 1), 1500), []);
+
+  let body;
+  if (blocked) body = <p className="term-muted">Trading on Lighter is not available in your country. The chart, the agents and paper trading stay open.</p>;
+  else if (!address)
+    body = (
+      <div className="term-trade__connect">
+        <p>Log in to Zolva to trade {market.symbol} with real money on your own Lighter account. Email or Google gives you a wallet; no extension needed.</p>
+        <button type="button" className="button button--primary term-cta__button" onClick={() => openLogin(undefined, { source: "terminal_trade" })}>
+          Log in to trade
+        </button>
+      </div>
+    );
+  else if (!session) body = <Setup address={address} loginMethod={loginMethod} />;
+  else
+    body = (
+      <>
+        <OrderForm session={session} market={market} lastPrice={lastPrice} onSent={refresh} />
+        <AccountPanel session={session} market={market} lastPrice={lastPrice} refreshKey={refreshKey} />
+        <Funds session={session} loginMethod={loginMethod} onChange={refresh} />
+        <p className="term-disclaimer">
+          Real money on Lighter. Orders up to ${MAX_ORDER_USD.toLocaleString("en-US")} each from the terminal for now. Disconnect forgets the key here; remove it from your account in
+          Lighter&apos;s app (key slot {session.apiKeyIndex}).
+        </p>
+      </>
+    );
 
   return (
     <section className="term-panel term-trade" aria-labelledby="term-trade-title">
@@ -396,7 +649,7 @@ export function TerminalTrade({ market, lastPrice, blocked }: { market: Terminal
             type="button"
             className="term-trade__link"
             onClick={() => {
-              forgetSession();
+              forgetSession(session.address);
               notifySession();
             }}
             title="Forget the key in this browser. Remove it from the account in Lighter's app."
@@ -405,18 +658,7 @@ export function TerminalTrade({ market, lastPrice, blocked }: { market: Terminal
           </button>
         )}
       </div>
-      {!session ? (
-        <Connect blocked={blocked} />
-      ) : (
-        <>
-          <OrderForm session={session} market={market} lastPrice={lastPrice} onSent={refresh} />
-          <AccountPanel session={session} market={market} lastPrice={lastPrice} refreshKey={refreshKey} />
-          <p className="term-disclaimer">
-            Real money on Lighter. Orders up to ${MAX_ORDER_USD.toLocaleString("en-US")} each from the terminal for now. Disconnect forgets the key here; remove it from your account in
-            Lighter&apos;s app (key slot {session.apiKeyIndex}).
-          </p>
-        </>
-      )}
+      {body}
     </section>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { TerminalChart } from "@/components/app/TerminalChart";
-import { TerminalTrade } from "@/components/app/TerminalTrade";
+import { TerminalTrade, type LoginMethod } from "@/components/app/TerminalTrade";
 import { LighterBadge } from "@/components/ui/LighterBadge";
 import { TrackedLink } from "@/components/ui/TrackedLink";
 import { percent, points } from "@/lib/format";
@@ -279,12 +279,15 @@ export function Terminal({
   panel: initialPanel,
   pending = false,
   tradingBlocked = false,
+  loginMethod = null,
 }: {
   market: TerminalMarket;
   panel: TerminalPanel | null;
   pending?: boolean;
   /** The visitor's country may not trade real money (LIVE_BLOCKED_COUNTRIES, which includes Lighter's list). */
   tradingBlocked?: boolean;
+  /** How the visitor logged in (cookie): Privy signs for email and Google, the browser wallet otherwise. */
+  loginMethod?: LoginMethod;
 }) {
   const { panel, loading } = useHourlyPanel(market.symbol, initialPanel, pending);
   const [timeframe, setTimeframe] = useState<Timeframe>("1h");
@@ -380,7 +383,7 @@ export function Terminal({
       <aside className="term-right" aria-label="Zolva says">
         <ZolvaSays market={market} panel={panel} price={live?.price ?? null} loading={loading} />
 
-        <TerminalTrade market={market} lastPrice={live?.price ?? null} blocked={tradingBlocked} />
+        <TerminalTrade market={market} lastPrice={live?.price ?? null} blocked={tradingBlocked} loginMethod={loginMethod} />
 
         <section className="term-panel term-agents">
           <div className="term-panel__title">Agents on {market.symbol} · vs holding</div>

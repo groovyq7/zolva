@@ -4,17 +4,19 @@
  *
  * - The signer is Lighter's own (lighter-go v1.0.12 web-wasm, served from /lighter/ after a sha256 check in
  *   scripts/fetch-lighter-signer.mjs). Each global returns a function that returns a Promise.
- * - Connecting makes a fresh API key in a FREE key slot of the chosen Lighter account and registers it with one
- *   message signed by the wallet that owns the account (ChangePubKey). The key is kept in this browser only
- *   (localStorage); "Disconnect" forgets it here. Removing it from the account is done in Lighter's own app.
+ * - The Lighter account belongs to the wallet the user logged in to Zolva with (the Privy wallet for email and
+ *   Google logins). Enabling trading makes a fresh API key in a FREE key slot of that account and registers it with
+ *   one message signed by that wallet (ChangePubKey). The key is kept in this browser only (localStorage, one entry
+ *   per Zolva login); "Disconnect" forgets it here. Removing it from the account is done in Lighter's own app.
  * - Pure rules (slots, order plans, signer arguments) live in lib/terminal/lighter-trade.ts and are tested there.
  */
 import { parseAccount, parseMarket, type LighterAccount, type LighterMarket } from "../live/lighter.ts";
-import { CROSS_MARGIN, freeKeySlot, parseOpenOrders, parseOwnedAccounts, sendError, signingCall, TX, type LighterSubAccount, type OpenOrder, type SignableOrder } from "./lighter-trade.ts";
+import { CROSS_MARGIN, freeKeySlot, withdrawArgs, parseOpenOrders, parseOwnedAccounts, sendError, signingCall, TX, type LighterSubAccount, type OpenOrder, type SignableOrder } from "./lighter-trade.ts";
 
 /** Lighter RH mainnet's chain id for signatures (scripts/lighter-register-key.mjs). */
 const CHAIN_ID = 466324;
-const STORAGE_KEY = "zolva_lighter_key_v1";
+/** One saved key per Zolva login address, so logging in as someone else never reuses another account's key. */
+const storageKey = (address: string) => `zolva_lighter_key_v2:${address.toLowerCase()}`;
 /** Lighter RH's API host; paths below carry their own /api/v1. */
 const LIGHTER_HOST = "https://api.rh.lighter.xyz";
 
@@ -118,11 +120,26 @@ export async function ownedAccounts(address: string): Promise<LighterSubAccount[
   }
 }
 
+/** Signs Lighter's registration message with the wallet that owns the account (personal_sign of the plain text). */
+export type MessageSigner = (message: string) => Promise<string>;
+
+/** A MessageSigner for a browser wallet (wallet logins): checks the wallet is on `address`. */
+export function browserWalletSigner(address: string): MessageSigner {
+  return async (message) => {
+    const from = await walletAddress();
+    if (from !== address.toLowerCase()) throw new Error(`Switch your wallet to ${address}, the wallet you logged in to Zolva with.`);
+    const hex = `0x${Array.from(new TextEncoder().encode(message), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+    return String(await wallet().request({ method: "personal_sign", params: [hex, from] }));
+  };
+}
+
 /**
- * Registers a new key for `accountIndex` in a free slot: Lighter's signer makes the key and the message, the wallet
- * signs it (free, not a transaction), and the signed ChangePubKey goes to Lighter. Resolves once Lighter lists the key.
+ * Registers a new key for `accountIndex` in a free slot: Lighter's signer makes the key and the message, the owner's
+ * wallet signs it (free, not a transaction), and the signed ChangePubKey goes to Lighter. Resolves once Lighter lists
+ * the key.
  */
-export async function connectAccount(address: string, accountIndex: number): Promise<LighterSession> {
+export async function connectAccount(address: string, accountIndex: number, signMessage: MessageSigner): Promise<LighterSession> {
+  address = address.toLowerCase();
   const slot = freeKeySlot(await get(`/api/v1/apikeys?account_index=${accountIndex}&api_key_index=255`));
   if (slot === null) throw new Error("Every key slot on this Lighter account is in use. Remove a key in Lighter's app first.");
   const nonce = await nextNonce(accountIndex, slot);
@@ -130,10 +147,7 @@ export async function connectAccount(address: string, accountIndex: number): Pro
   const created = await call("_createClient", seed, CHAIN_ID, accountIndex, nonce, slot);
   if (!created.prv || !created.pk || !created.body) throw new Error("Lighter's signer made no key.");
 
-  const from = await walletAddress();
-  if (from !== address) throw new Error(`Switch your wallet to ${address}, the owner of this Lighter account.`);
-  const hex = `0x${Array.from(new TextEncoder().encode(created.body), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-  const signature = String(await wallet().request({ method: "personal_sign", params: [hex, from] }));
+  const signature = await signMessage(created.body);
 
   const tx = await call("_signChangePubKey", accountIndex, signature, nonce, slot);
   if (!tx.txInfo) throw new Error("Lighter's signer returned no transaction.");
@@ -155,22 +169,32 @@ export async function connectAccount(address: string, accountIndex: number): Pro
   return session;
 }
 
-export function loadSession(): LighterSession | null {
+/** The raw saved entry for a login (React caches the parsed session by it). */
+export function sessionRaw(address: string): string | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as LighterSession | null;
-    return raw && /^0x[0-9a-f]{40}$/.test(raw.address) && Number.isInteger(raw.accountIndex) && Number.isInteger(raw.apiKeyIndex) && raw.privateKey ? raw : null;
+    return localStorage.getItem(storageKey(address));
+  } catch {
+    return null;
+  }
+}
+
+export function loadSession(address: string): LighterSession | null {
+  try {
+    const raw = JSON.parse(sessionRaw(address) ?? "null") as LighterSession | null;
+    const valid = raw && /^0x[0-9a-f]{40}$/.test(raw.address) && Number.isInteger(raw.accountIndex) && Number.isInteger(raw.apiKeyIndex) && raw.privateKey;
+    return valid && raw.address === address.toLowerCase() ? raw : null;
   } catch {
     return null;
   }
 }
 
 function saveSession(session: LighterSession): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  localStorage.setItem(storageKey(session.address), JSON.stringify(session));
 }
 
 /** Forgets the key in this browser. The key stays registered on Lighter until removed in Lighter's app. */
-export function forgetSession(): void {
-  localStorage.removeItem(STORAGE_KEY);
+export function forgetSession(address: string): void {
+  localStorage.removeItem(storageKey(address));
 }
 
 async function ensureClient(session: LighterSession): Promise<void> {
@@ -206,6 +230,18 @@ export async function setLeverage(session: LighterSession, marketId: number, lev
   const tx = await call("_signUpdateLeverage", session.accountIndex, marketId, Math.round(10000 / leverage), CROSS_MARGIN, nonce);
   if (!tx.txInfo) throw new Error("Lighter's signer returned no transaction.");
   await sendTx(TX.updateLeverage, tx.txInfo);
+}
+
+/**
+ * Withdraws USDG (raw, 6 decimals) from the perps balance. Lighter only pays it to the account owner's own wallet;
+ * it arrives on Robinhood Chain after Lighter's withdrawal delay (about 7 minutes on 2026-12-15).
+ */
+export async function withdrawUsdg(session: LighterSession, raw: bigint): Promise<void> {
+  await ensureClient(session);
+  const nonce = await nextNonce(session.accountIndex, session.apiKeyIndex);
+  const tx = await call("_signWithdraw", ...withdrawArgs(session.accountIndex, raw, nonce));
+  if (!tx.txInfo) throw new Error("Lighter's signer returned no transaction.");
+  await sendTx(TX.withdraw, tx.txInfo);
 }
 
 /** The account's balance and open positions (public endpoint). */

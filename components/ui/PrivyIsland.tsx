@@ -1,6 +1,6 @@
 "use client";
 
-import { PrivyProvider, useExportWallet, useLogin, usePrivy, useSendTransaction, useSigners } from "@privy-io/react-auth";
+import { PrivyProvider, useExportWallet, useLogin, usePrivy, useSendTransaction, useSignMessage, useSigners } from "@privy-io/react-auth";
 import { useEffect, useRef } from "react";
 
 import { useResolvedTheme } from "@/components/ui/ThemeToggle";
@@ -29,6 +29,11 @@ export type PrivyHandle = {
   /** Sends a transaction from the embedded wallet on Robinhood Chain; Privy shows its own confirm window. */
   /** `value`: ETH sent along, in wei (native ETH swaps); none for plain contract calls. */
   sendTransaction: (address: string, to: string, data: `0x${string}`, value?: bigint) => Promise<`0x${string}`>;
+  /**
+   * Signs a plain text message (personal_sign) with the embedded wallet. Privy shows its own confirm window with
+   * `ui`'s title, description and button, so the user sees what they sign.
+   */
+  signMessage: (address: string, message: string, ui: { title: string; description: string; buttonText: string }) => Promise<string>;
 };
 
 type PrivyIslandProps = {
@@ -64,6 +69,7 @@ function PrivyBridge({ onReady, onAccessToken, onFailure }: Omit<PrivyIslandProp
   const { addSigners, removeSigners } = useSigners();
   const { exportWallet } = useExportWallet();
   const { sendTransaction } = useSendTransaction();
+  const { signMessage } = useSignMessage();
   // Only react to logins started from our modal. The flag is also kept in sessionStorage, so a
   // login that leaves the page (an OAuth redirect) is still finished when the visitor comes back.
   const pending = useRef(false);
@@ -119,8 +125,12 @@ function PrivyBridge({ onReady, onAccessToken, onFailure }: Omit<PrivyIslandProp
         const { hash } = await sendTransaction({ to, data, chainId: ROBINHOOD_CHAIN_ID, ...(value ? { value } : {}) }, { address });
         return hash;
       },
+      signMessage: async (address, message, ui) => {
+        const { signature } = await signMessage({ message }, { address, uiOptions: { ...ui, showWalletUIs: true } });
+        return signature;
+      },
     });
-  }, [onReady, onFailure, ready, authenticated, login, logout, addSigners, removeSigners, exportWallet, sendTransaction]);
+  }, [onReady, onFailure, ready, authenticated, login, logout, addSigners, removeSigners, exportWallet, sendTransaction, signMessage]);
 
   return null;
 }

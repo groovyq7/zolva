@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useAuth } from "@/components/ui/Providers";
 import type { LighterAccount } from "@/lib/live/lighter";
@@ -300,13 +300,11 @@ function Deposit({ address, loginMethod, first, onDone }: { address: string; log
 function Withdraw({ session, available, onDone }: { session: LighterSession; available: number | null; onDone: () => void }) {
   const [amount, setAmount] = useState("");
   const [status, setStatus] = useState<Status>(null);
-  const [reviewing, setReviewing] = useState(false);
   const { raw, value, problem } = readAmount(amount, available, "More than your available balance.");
   const busy = status?.tone === "busy";
 
   const withdraw = async () => {
     if (raw === null || problem) return;
-    setReviewing(false);
     setStatus({ tone: "busy", text: "Signing in this browser and sending to Lighter…" });
     try {
       await withdrawUsdg(session, raw);
@@ -326,33 +324,25 @@ function Withdraw({ session, available, onDone }: { session: LighterSession; ava
           inputMode="decimal"
           placeholder="Amount"
           value={amount}
-          onChange={(event) => {
-            setAmount(event.target.value);
-            setReviewing(false);
-          }}
+          onChange={(event) => setAmount(event.target.value)}
           aria-label="Withdraw amount in USDG"
         />
         <span>USDG</span>
       </label>
-      {reviewing && raw !== null && !problem ? (
-        <div className="tp-review" role="group" aria-label="Confirm withdrawal">
-          <p>
-            Withdraw <b>{usd(value)} USDG</b> from Lighter to your wallet {shortAddress(session.address)}. It arrives in about 7 minutes.
-          </p>
-          <div className="tp-review__actions">
-            <button type="button" className="tp-action" disabled={busy} onClick={withdraw}>
-              Confirm withdraw
-            </button>
-            <button type="button" className="tp-action tp-action--ghost" onClick={() => setReviewing(false)}>
-              Edit
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="tp-action" disabled={busy || raw === null || problem !== null} onClick={() => setReviewing(true)}>
-          Review withdraw
-        </button>
-      )}
+      <ConfirmButton
+        label="Withdraw"
+        className="tp-action"
+        disabled={busy || raw === null || problem !== null}
+        title={`Withdraw ${usd(value)} USDG?`}
+        rows={[
+          ["From", `Lighter account ${session.accountIndex}`],
+          ["To your wallet", shortAddress(session.address)],
+          ["Amount", `${usd(value)} USDG`],
+        ]}
+        note="Lighter pays it to your wallet on Robinhood Chain in about 7 minutes. It cannot be undone."
+        confirmLabel="Withdraw"
+        onConfirm={withdraw}
+      />
       {problem && <p className="tp-msg tp-msg--error">{problem}</p>}
       {status && <p className={statusClass(status)}>{status.text}</p>}
       <p className="tp-note">Lighter only pays a withdrawal to the account&apos;s own wallet.</p>
@@ -750,7 +740,22 @@ export function PositionsTab({ market, prices }: { market: TerminalMarket; price
                   <td>{mark ? formatPrice(mark, decimals) : "–"}</td>
                   <td className={position.unrealizedPnl >= 0 ? "gain" : "loss"}>{usd(position.unrealizedPnl)}</td>
                   <td>
-                    <ConfirmAction label="Close" question="Close at market?" confirmLabel="Close" onConfirm={() => close(position.size, position.marketId)} />
+                    <ConfirmButton
+                      label="Close"
+                      className="tp-link"
+                      tone="danger"
+                      title={`Close your ${symbolOf(position.marketId, position.symbol)} position?`}
+                      rows={[
+                        ["Side", position.size > 0 ? "Long" : "Short"],
+                        ["Size", String(Math.abs(position.size))],
+                        ["Entry", formatPrice(position.avgEntryPrice, decimals)],
+                        ["Mark", mark ? formatPrice(mark, decimals) : "–"],
+                        ["Unrealized PnL", usd(position.unrealizedPnl)],
+                      ]}
+                      note={`A market order closes all of it, with at most ${MARKET_SLIPPAGE_BPS / 100}% slippage. Real money.`}
+                      confirmLabel="Close position"
+                      onConfirm={() => close(position.size, position.marketId)}
+                    />
                   </td>
                 </tr>
               );
@@ -834,7 +839,21 @@ export function OrdersTab({ market }: { market: TerminalMarket }) {
                 <td>{order.triggerPrice ? formatPrice(order.triggerPrice, market.priceDecimals) : "–"}</td>
                 <td>{order.reduceOnly ? "Yes" : "No"}</td>
                 <td>
-                  <ConfirmAction label="Cancel" question="Cancel this order?" confirmLabel="Yes, cancel" onConfirm={() => cancel(order)} />
+                  <ConfirmButton
+                    label="Cancel"
+                    className="tp-link"
+                    tone="danger"
+                    title="Cancel this order?"
+                    rows={[
+                      ["Order", `${order.kind} ${order.side === "buy" ? "buy" : "sell"}`],
+                      ["Size", order.remainingBase ? String(order.remainingBase) : "–"],
+                      ["Price", order.price ? formatPrice(order.price, market.priceDecimals) : "–"],
+                    ]}
+                    note="It is removed from Lighter's book. Anything already filled stays."
+                    confirmLabel="Cancel order"
+                    cancelLabel="Keep order"
+                    onConfirm={() => cancel(order)}
+                  />
                 </td>
               </tr>
             ))}
@@ -850,45 +869,86 @@ export function OrdersTab({ market }: { market: TerminalMarket }) {
 
 /** How many positions the account holds, for the tab label (null before the key or the first read). */
 /**
- * A table action that asks in place before it acts (a second click), never with a browser dialog: "Close" turns into
- * "Close at market? [Close] [Keep]". Escape or Keep backs out; it also backs out on its own after 8 seconds.
+ * A button that asks in Zolva's own modal (an HTML <dialog>, never the browser's confirm pop-up) before a real-money
+ * action: what will happen, then Confirm or back out (the button, Escape or a click outside). The dialog stays open,
+ * busy, until the action has been sent.
  */
-function ConfirmAction({ label, question, confirmLabel, onConfirm }: { label: string; question: string; confirmLabel: string; onConfirm: () => Promise<void> }) {
-  const [armed, setArmed] = useState(false);
+function ConfirmButton({
+  label,
+  className,
+  disabled = false,
+  tone = "primary",
+  title,
+  rows,
+  note,
+  confirmLabel,
+  cancelLabel = "Back",
+  onConfirm,
+}: {
+  label: string;
+  className: string;
+  disabled?: boolean;
+  tone?: "primary" | "danger";
+  title: string;
+  rows: [string, string][];
+  note: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  onConfirm: () => Promise<void>;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const timer = window.setTimeout(() => setArmed(false), 8_000);
-    return () => window.clearTimeout(timer);
-  }, [armed]);
-  if (!armed) {
-    return (
-      <button type="button" className="tp-link" onClick={() => setArmed(true)}>
+  const close = () => {
+    if (!busy) dialogRef.current?.close();
+  };
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await onConfirm();
+    } finally {
+      setBusy(false);
+      dialogRef.current?.close();
+    }
+  };
+  return (
+    <>
+      <button type="button" className={className} disabled={disabled} onClick={() => dialogRef.current?.showModal()}>
         {label}
       </button>
-    );
-  }
-  return (
-    <span className="tp-confirm" role="group" aria-label={question} onKeyDown={(event) => event.key === "Escape" && setArmed(false)}>
-      <span>{question}</span>
-      <button
-        type="button"
-        className="tp-confirm__yes"
-        disabled={busy}
-        autoFocus
-        onClick={async () => {
-          setBusy(true);
-          await onConfirm();
-          setBusy(false);
-          setArmed(false);
+      <dialog
+        ref={dialogRef}
+        className="modal tp-modal"
+        aria-label={title}
+        onCancel={(event) => {
+          // Escape while sending would hide the dialog before the result is known.
+          if (busy) event.preventDefault();
+        }}
+        onClick={(event) => {
+          if (event.target === dialogRef.current) close();
         }}
       >
-        {busy ? "Sending…" : confirmLabel}
-      </button>
-      <button type="button" className="tp-link" disabled={busy} onClick={() => setArmed(false)}>
-        Keep
-      </button>
-    </span>
+        <div className="modal__body">
+          <h2 className="tp-modal__title">{title}</h2>
+          <dl className="tp-modal__rows">
+            {rows.map(([name, value]) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="tp-note">{note}</p>
+          <div className="modal__actions">
+            <button type="button" className="tp-action tp-action--ghost" disabled={busy} onClick={close}>
+              {cancelLabel}
+            </button>
+            <button type="button" className={`tp-action${tone === "danger" ? " tp-action--short" : ""}`} disabled={busy} onClick={confirm}>
+              {busy ? "Sending…" : confirmLabel}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }
 

@@ -14004,28 +14004,31 @@ td .leaderboard__pnl {
 .tp-link:hover { text-decoration: underline; }
 .tp-link:disabled { cursor: default; opacity: 0.5; }
 
-/* In-place confirm for table actions (Close, Cancel): no browser dialogs. */
-.tp-confirm {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-}
+/* Confirm modal for real-money actions (Close, Cancel, Withdraw): Zolva's own dialog, never the browser's pop-up. */
+.tp-modal { width: min(380px, calc(100% - 32px)); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tp-modal .modal__body { gap: 14px; padding: 22px 20px 20px; }
 
-.tp-confirm > span { color: var(--color-text-muted); }
-
-.tp-confirm__yes {
-  padding: 3px 10px;
-  border: 0;
-  border-radius: var(--radius-md, 6px);
-  background: var(--color-loss);
-  color: var(--color-on-text);
-  font: inherit;
+.tp-modal__title {
+  margin: 0;
+  font-size: 17px;
   font-weight: 600;
-  cursor: pointer;
+  letter-spacing: -0.01em;
 }
 
-.tp-confirm__yes:disabled { cursor: default; opacity: 0.6; }
+.tp-modal__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-subtle);
+}
+
+.tp-modal__rows div { display: flex; justify-content: space-between; gap: 12px; }
+.tp-modal__rows dt { color: var(--color-text-faint); }
+.tp-modal__rows dd { margin: 0; font-weight: 500; }
+.tp-modal .modal__actions { display: grid; grid-template-columns: 1fr 1.4fr; margin-top: 2px; }
 
 .tp-account {
   display: flex;

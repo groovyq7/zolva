@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { candlesUrl, fillSecond, formatPrice, markersFor, timeframeOf, toBars, withLivePrice } from "./chart.ts";
+import { candlesUrl, fillSecond, formatPrice, markersFor, ownMarkersFor, timeframeOf, toBars, withLivePrice } from "./chart.ts";
 import type { TradeView } from "./panel.ts";
 import { canCopyToStudio, studioVolTrendRules, volTrendStudioHref, volTrendTemplate } from "./studio-preset.ts";
 import { VOL_TREND_1200_LS } from "../agents/house.ts";
@@ -125,5 +125,21 @@ describe("canCopyToStudio", () => {
     expect(canCopyToStudio({ ...base, params: { rules: VOL_TREND_1200_LS } })).toBe(false);
     expect(canCopyToStudio({ ...base, params: { rules: studioVolTrendRules(), sizing: { kind: "volTarget", targetPct: 20, hours: 720 } } })).toBe(false);
     expect(canCopyToStudio({ ...base, live: true, params: { rules: studioVolTrendRules() } })).toBe(false);
+  });
+});
+
+describe("ownMarkersFor", () => {
+  it("groups the user's fills per bar and side with a size-weighted price, inside the bars shown", () => {
+    const fills = [
+      { ts: 1000, side: "buy" as const, size: 0.0001, price: 100 },
+      { ts: 1500, side: "buy" as const, size: 0.0003, price: 200 },
+      { ts: 1700, side: "sell" as const, size: 0.0002, price: 150 },
+      { ts: 9000, side: "sell" as const, size: 1, price: 1 },
+    ];
+    const markers = ownMarkersFor(fills, 900, 900, 1800);
+    expect(markers).toEqual([
+      { time: 900, side: "buy", position: "belowBar", size: 0.0004, price: 175, count: 2, ts: 1000 },
+      { time: 900, side: "sell", position: "aboveBar", size: 0.0002, price: 150, count: 1, ts: 1700 },
+    ]);
   });
 });

@@ -101,6 +101,55 @@ export function markersFor(trades: TradeView[], barSeconds: number, firstBar: nu
   return markers.sort((a, b) => a.time - b.time || a.side.localeCompare(b.side));
 }
 
+/** The user's own fills on this market, grouped per bar and side: drawn as arrows, apart from the agents' circles. */
+export type OwnMarker = {
+  time: number;
+  side: "buy" | "sell";
+  position: "aboveBar" | "belowBar";
+  size: number;
+  /** Size-weighted average fill price on this bar. */
+  price: number;
+  count: number;
+  /** The first fill on this bar, unix seconds. */
+  ts: number;
+};
+
+/** Groups the user's fills (unix seconds, from Lighter) into one marker per bar and side within the bars shown. */
+export function ownMarkersFor(
+  fills: { ts: number; side: "buy" | "sell"; size: number; price: number }[],
+  barSeconds: number,
+  firstBar: number,
+  lastBar: number,
+): OwnMarker[] {
+  const groups = new Map<string, OwnMarker & { notional: number }>();
+  for (const fill of fills) {
+    const time = Math.floor(fill.ts / barSeconds) * barSeconds;
+    if (time < firstBar || time > lastBar) continue;
+    const key = `${time}|${fill.side}`;
+    const group = groups.get(key);
+    if (group) {
+      group.size += fill.size;
+      group.notional += fill.size * fill.price;
+      group.count += 1;
+      group.ts = Math.min(group.ts, fill.ts);
+    } else {
+      groups.set(key, {
+        time,
+        side: fill.side,
+        position: fill.side === "buy" ? "belowBar" : "aboveBar",
+        size: fill.size,
+        notional: fill.size * fill.price,
+        price: fill.price,
+        count: 1,
+        ts: fill.ts,
+      });
+    }
+  }
+  return [...groups.values()]
+    .map(({ notional, ...marker }) => ({ ...marker, size: Number(marker.size.toFixed(8)), price: notional / marker.size }))
+    .sort((a, b) => a.time - b.time || a.side.localeCompare(b.side));
+}
+
 /** Price with the market's own decimals and thousands separators. */
 export function formatPrice(value: number | null | undefined, decimals: number): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "–";

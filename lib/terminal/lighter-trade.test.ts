@@ -4,6 +4,7 @@ import type { LighterMarket } from "../live/lighter.ts";
 import { decodeFunctionData, erc20Abi } from "viem";
 
 import {
+  parseAccountFills,
   depositCalls,
   EXPIRY_MS,
   freeKeySlot,
@@ -144,5 +145,23 @@ describe("funds", () => {
   it("skips public pool accounts", () => {
     const body = { sub_accounts: [{ index: 9, account_type: 0, collateral: "5" }, { index: 281474976710654, account_type: 3, collateral: "1" }] };
     expect(parseOwnedAccounts(body)).toEqual([{ index: 9, collateral: 5 }]);
+  });
+});
+
+describe("parseAccountFills", () => {
+  it("reads the account's side from bid or ask, in unix seconds, oldest first, skipping others' trades", () => {
+    const body = {
+      code: 200,
+      trades: [
+        { size: "0.00026", price: "46000.0", bid_account_id: 5639, ask_account_id: 58288, timestamp: 1797338000500 },
+        { size: "0.00024", price: "45606.1", bid_account_id: 58288, ask_account_id: 5639, timestamp: 1797337811373 },
+        { size: "1", price: "1", bid_account_id: 1, ask_account_id: 2, timestamp: 1797337800000 },
+      ],
+    };
+    expect(parseAccountFills(body, 58288)).toEqual([
+      { ts: 1797337811, side: "buy", size: 0.00024, price: 45606.1 },
+      { ts: 1797338000, side: "sell", size: 0.00026, price: 46000 },
+    ]);
+    expect(parseAccountFills(null, 58288)).toEqual([]);
   });
 });

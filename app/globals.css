@@ -13443,7 +13443,7 @@ td .leaderboard__pnl {
   .term {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
-    grid-template-rows: auto auto minmax(420px, 1fr) 280px auto;
+    grid-template-rows: auto auto minmax(300px, 1fr) var(--term-bottom-h, 280px) auto;
     grid-template-areas:
       "bar side"
       "strip side"
@@ -13456,12 +13456,52 @@ td .leaderboard__pnl {
   .term-bar { grid-area: bar; }
   .term-strip { grid-area: strip; }
   .term-chart-panel { grid-area: chart; display: flex; flex-direction: column; }
-  .term-chart-panel .term-chart { flex: 1; height: auto; min-height: 380px; }
+  .term-chart-panel .term-chart { flex: 1; height: auto; min-height: 240px; }
   .term-bottom { grid-area: bottom; display: flex; flex-direction: column; min-height: 0; }
   .term-bottom__body { flex: 1; min-height: 0; overflow: auto; }
   .term-side { grid-area: side; }
   .term-foot { grid-area: foot; }
+
+  /* The chart/tabs divider sits over the top edge of the tabs (same grid area), so it takes no row of its own. */
+  .term-resize {
+    display: block;
+    grid-area: bottom;
+    align-self: start;
+    z-index: 3;
+    height: 9px;
+    margin-top: -5px;
+    background: none;
+    cursor: row-resize;
+    touch-action: none;
+  }
+
+  .term-resize::after {
+    content: "";
+    display: block;
+    width: 36px;
+    height: 3px;
+    margin: 3px auto 0;
+    border-radius: var(--radius-full);
+    background: var(--color-border-strong);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .term-resize:hover::after,
+  .term-resize:focus-visible::after,
+  .term.is-resizing .term-resize::after { opacity: 1; }
+  .term-resize:hover,
+  .term.is-resizing .term-resize { background: color-mix(in srgb, var(--color-purple-rich) 35%, transparent); }
+  .term.is-resizing { cursor: row-resize; user-select: none; }
+  /* The chart canvas would otherwise eat the pointer while dragging fast over it. */
+  .term.is-resizing .term-chart { pointer-events: none; }
 }
+
+/* Phones and tablets stack the panels: nothing to resize. */
+@media (max-width: 1023px) {
+  .term-resize { display: none; }
+}
+.term-tip__own b { color: var(--color-purple-rich); }
 
 .term-panel {
   display: flex;
@@ -13963,6 +14003,29 @@ td .leaderboard__pnl {
 
 .tp-link:hover { text-decoration: underline; }
 .tp-link:disabled { cursor: default; opacity: 0.5; }
+
+/* In-place confirm for table actions (Close, Cancel): no browser dialogs. */
+.tp-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.tp-confirm > span { color: var(--color-text-muted); }
+
+.tp-confirm__yes {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: var(--radius-md, 6px);
+  background: var(--color-loss);
+  color: var(--color-on-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tp-confirm__yes:disabled { cursor: default; opacity: 0.6; }
 
 .tp-account {
   display: flex;

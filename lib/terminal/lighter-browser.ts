@@ -11,7 +11,7 @@
  * - Pure rules (slots, order plans, signer arguments) live in lib/terminal/lighter-trade.ts and are tested there.
  */
 import { parseAccount, parseMarket, type LighterAccount, type LighterMarket } from "../live/lighter.ts";
-import { CROSS_MARGIN, freeKeySlot, withdrawArgs, parseOpenOrders, parseOwnedAccounts, sendError, signingCall, TX, type LighterSubAccount, type OpenOrder, type SignableOrder } from "./lighter-trade.ts";
+import { CROSS_MARGIN, freeKeySlot, withdrawArgs, parseAccountFills, parseOpenOrders, parseOwnedAccounts, sendError, signingCall, TX, type LighterSubAccount, type OpenOrder, type OwnFill, type SignableOrder } from "./lighter-trade.ts";
 
 /** Lighter RH mainnet's chain id for signatures (scripts/lighter-register-key.mjs). */
 const CHAIN_ID = 466324;
@@ -247,6 +247,11 @@ export async function withdrawUsdg(session: LighterSession, raw: bigint): Promis
 /** The account's balance and open positions (public endpoint). */
 export async function readAccount(accountIndex: number): Promise<LighterAccount | null> {
   return parseAccount(await get(`/api/v1/account?by=index&value=${accountIndex}`));
+}
+
+/** The account's newest fills on one market (public by account index, no auth token needed). */
+export async function readAccountFills(accountIndex: number, marketId: number): Promise<OwnFill[]> {
+  return parseAccountFills(await get(`/api/v1/trades?account_index=${accountIndex}&market_id=${marketId}&sort_by=timestamp&limit=100`), accountIndex);
 }
 
 /** The account's open orders on one market (needs an auth token signed by the key). */

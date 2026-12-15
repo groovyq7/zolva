@@ -81,6 +81,25 @@ export type OpenOrder = {
 const KIND: Record<number, OpenOrder["kind"]> = { 0: "Limit", 1: "Market", 2: "Stop loss", 3: "Stop loss limit", 4: "Take profit", 5: "Take profit limit" };
 
 /** Open orders from `accountActiveOrders` (needs the auth token); the order index stays a string (it can pass 2^53). */
+/** One fill of the user's own account (Lighter /api/v1/trades, public by account index). */
+export type OwnFill = { ts: number; side: "buy" | "sell"; size: number; price: number };
+
+/** The account's fills from /api/v1/trades: bid side is a buy, ask side a sell; ts in unix seconds. */
+export function parseAccountFills(body: unknown, accountIndex: number): OwnFill[] {
+  const raw = (body as { trades?: Record<string, unknown>[] } | null)?.trades;
+  if (!Array.isArray(raw)) return [];
+  const fills: OwnFill[] = [];
+  for (const trade of raw) {
+    const side = Number(trade.bid_account_id) === accountIndex ? "buy" : Number(trade.ask_account_id) === accountIndex ? "sell" : null;
+    const ts = Math.floor(Number(trade.timestamp) / 1000);
+    const size = Number(trade.size);
+    const price = Number(trade.price);
+    if (!side || !Number.isFinite(ts) || !(size > 0) || !(price > 0)) continue;
+    fills.push({ ts, side, size, price });
+  }
+  return fills.sort((a, b) => a.ts - b.ts);
+}
+
 export function parseOpenOrders(body: unknown): OpenOrder[] {
   const raw = (body as { orders?: Record<string, unknown>[] } | null)?.orders;
   if (!Array.isArray(raw)) return [];

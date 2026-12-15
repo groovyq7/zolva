@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 import { TerminalChart } from "@/components/app/TerminalChart";
-import { OrdersTab, PositionsTab, TradePanel, usePositionCount, type LoginMethod } from "@/components/app/TerminalTrade";
+import { OrdersTab, PositionsTab, TradePanel, useOwnChart, usePositionCount, type LoginMethod } from "@/components/app/TerminalTrade";
 import { LighterBadge } from "@/components/ui/LighterBadge";
 import { TrackedLink } from "@/components/ui/TrackedLink";
 import { percent, points } from "@/lib/format";
@@ -450,6 +450,85 @@ function SaysStrip({
   );
 }
 
+/*
+ * The divider between the chart and the tabs (desktop grid only): drag it, or focus it and use the arrow keys, to
+ * give the chart or the tabs more room. The tabs' height is kept in this browser; a double click resets it.
+ */
+const BOTTOM_HEIGHT_KEY = "zolva_term_bottom_h";
+const BOTTOM_HEIGHT_EVENT = "zolva:term-bottom-h";
+const BOTTOM_MIN = 120;
+const BOTTOM_DEFAULT = 280;
+// The chart keeps at least this much: the tabs may take the rest of the window below the bar and strip.
+const CHART_MIN = 300;
+
+function bottomMax(): number {
+  return Math.max(BOTTOM_MIN, window.innerHeight - 52 - 120 - CHART_MIN);
+}
+
+function storedBottomHeight(): number | null {
+  const value = Number(window.localStorage.getItem(BOTTOM_HEIGHT_KEY));
+  return Number.isFinite(value) && value >= BOTTOM_MIN ? value : null;
+}
+
+function saveBottomHeight(height: number | null): void {
+  if (height === null) window.localStorage.removeItem(BOTTOM_HEIGHT_KEY);
+  else window.localStorage.setItem(BOTTOM_HEIGHT_KEY, String(Math.round(height)));
+  window.dispatchEvent(new Event(BOTTOM_HEIGHT_EVENT));
+}
+
+function subscribeBottomHeight(listener: () => void): () => void {
+  window.addEventListener(BOTTOM_HEIGHT_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(BOTTOM_HEIGHT_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+/** The tabs' height the visitor chose (null: the layout's default), and the handle that changes it. */
+function useBottomHeight() {
+  const saved = useSyncExternalStore(subscribeBottomHeight, storedBottomHeight, () => null);
+  // While dragging, the height follows the pointer without writing storage on every move.
+  const [dragging, setDragging] = useState<number | null>(null);
+  const start = useRef<{ y: number; height: number } | null>(null);
+  const height = dragging ?? saved;
+  const clamp = (value: number) => Math.min(bottomMax(), Math.max(BOTTOM_MIN, value));
+  const current = () => document.getElementById("term-bottom")?.getBoundingClientRect().height ?? BOTTOM_DEFAULT;
+
+  const handle = {
+    onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+      if (event.button !== 0) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      start.current = { y: event.clientY, height: current() };
+      setDragging(start.current.height);
+    },
+    onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+      if (!start.current) return;
+      // Down shrinks the tabs (the chart grows), up grows them.
+      setDragging(clamp(start.current.height - (event.clientY - start.current.y)));
+    },
+    onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+      if (!start.current) return;
+      event.currentTarget.releasePointerCapture(event.pointerId);
+      start.current = null;
+      if (dragging !== null) saveBottomHeight(dragging);
+      setDragging(null);
+    },
+    onDoubleClick() {
+      saveBottomHeight(null);
+    },
+    onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+      const step = event.shiftKey ? 80 : 24;
+      if (event.key === "ArrowUp") saveBottomHeight(clamp(current() + step));
+      else if (event.key === "ArrowDown") saveBottomHeight(clamp(current() - step));
+      else if (event.key === "Home" || event.key === "Escape") saveBottomHeight(null);
+      else return;
+      event.preventDefault();
+    },
+  };
+  return { height, dragging: dragging !== null, handle };
+}
+
 /**
  * Zolva Terminal: a perps exchange layout (market bar, chart, tabs under it, order panel on the right) on the user's
  * own Lighter account, with Zolva's agents on top: their trades on the chart, the Vol Trend regime in one line, and
@@ -474,6 +553,9 @@ export function Terminal({
   const [timeframe, setTimeframe] = useState<Timeframe>("1h");
   const [showTrades, setShowTrades] = useState(true);
   const [bottomTab, setBottomTab] = useState<Tab | null>(null);
+  const own = useOwnChart(market);
+  const bottom = useBottomHeight();
+  const termStyle = bottom.height ? ({ "--term-bottom-h": `${bottom.height}px` } as CSSProperties) : undefined;
   // The agent count in the Zolva says strip opens the agents tab and brings it into view (it sits below the fold on phones).
   const showAgents = () => {
     setBottomTab("agents");
@@ -489,7 +571,7 @@ export function Terminal({
   const prices = Object.fromEntries(Object.entries(stats).map(([id, row]) => [id, row.price])) as Record<number, number>;
 
   return (
-    <div className="term">
+    <div className={`term${bottom.dragging ? " is-resizing" : ""}`} style={termStyle}>
       <header className="term-bar">
         <MarketPicker market={market} stats={stats} overview={overview} />
         <div className="term-bar__price">
@@ -534,8 +616,20 @@ export function Terminal({
             <span>Agent trades</span>
           </label>
         </div>
-        <TerminalChart market={market} timeframe={timeframe} live={live} trades={panel?.market.trades ?? []} showTrades={showTrades} />
+        <TerminalChart market={market} timeframe={timeframe} live={live} trades={panel?.market.trades ?? []} showTrades={showTrades} own={own} />
       </section>
+
+      <div
+        className="term-resize"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize chart and tabs. Arrow keys move it, Home resets."
+        aria-valuemin={BOTTOM_MIN}
+        aria-valuenow={bottom.height ?? BOTTOM_DEFAULT}
+        tabIndex={0}
+        title="Drag to resize. Double click to reset."
+        {...bottom.handle}
+      />
 
       <BottomTabs market={market} panel={panel} loading={loading} prices={prices} chosen={bottomTab} onChoose={setBottomTab} />
 

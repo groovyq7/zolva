@@ -14,6 +14,7 @@ import {
   ownedAccounts,
   placeOrders,
   readAccount,
+  readAccountFills,
   readMarket,
   readOpenOrders,
   sessionRaw,
@@ -35,6 +36,7 @@ import {
   type OpenOrder,
   type OrderPlanResult,
   type OrderTicket,
+  type OwnFill,
 } from "@/lib/terminal/lighter-trade";
 import { TERMINAL_MARKETS, type TerminalMarket } from "@/lib/terminal/markets";
 import { hasInjectedWallet, sendFromBrowserWallet, WalletError } from "@/lib/wallet-client";
@@ -298,12 +300,13 @@ function Deposit({ address, loginMethod, first, onDone }: { address: string; log
 function Withdraw({ session, available, onDone }: { session: LighterSession; available: number | null; onDone: () => void }) {
   const [amount, setAmount] = useState("");
   const [status, setStatus] = useState<Status>(null);
+  const [reviewing, setReviewing] = useState(false);
   const { raw, value, problem } = readAmount(amount, available, "More than your available balance.");
   const busy = status?.tone === "busy";
 
   const withdraw = async () => {
     if (raw === null || problem) return;
-    if (!window.confirm(`Withdraw ${usd(value)} USDG from Lighter to ${session.address}?`)) return;
+    setReviewing(false);
     setStatus({ tone: "busy", text: "Signing in this browser and sending to Lighter…" });
     try {
       await withdrawUsdg(session, raw);
@@ -319,12 +322,37 @@ function Withdraw({ session, available, onDone }: { session: LighterSession; ava
     <div className="tp-stack">
       <Row label="To your wallet">{shortAddress(session.address)}</Row>
       <label className="tp-input">
-        <input inputMode="decimal" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Withdraw amount in USDG" />
+        <input
+          inputMode="decimal"
+          placeholder="Amount"
+          value={amount}
+          onChange={(event) => {
+            setAmount(event.target.value);
+            setReviewing(false);
+          }}
+          aria-label="Withdraw amount in USDG"
+        />
         <span>USDG</span>
       </label>
-      <button type="button" className="tp-action" disabled={busy || raw === null || problem !== null} onClick={withdraw}>
-        Withdraw
-      </button>
+      {reviewing && raw !== null && !problem ? (
+        <div className="tp-review" role="group" aria-label="Confirm withdrawal">
+          <p>
+            Withdraw <b>{usd(value)} USDG</b> from Lighter to your wallet {shortAddress(session.address)}. It arrives in about 7 minutes.
+          </p>
+          <div className="tp-review__actions">
+            <button type="button" className="tp-action" disabled={busy} onClick={withdraw}>
+              Confirm withdraw
+            </button>
+            <button type="button" className="tp-action tp-action--ghost" onClick={() => setReviewing(false)}>
+              Edit
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="tp-action" disabled={busy || raw === null || problem !== null} onClick={() => setReviewing(true)}>
+          Review withdraw
+        </button>
+      )}
       {problem && <p className="tp-msg tp-msg--error">{problem}</p>}
       {status && <p className={statusClass(status)}>{status.text}</p>}
       <p className="tp-note">Lighter only pays a withdrawal to the account&apos;s own wallet.</p>
@@ -678,7 +706,6 @@ export function PositionsTab({ market, prices }: { market: TerminalMarket; price
   if (!session) return <TabNote address={address} />;
 
   const close = async (size: number, marketId: number) => {
-    if (!window.confirm(`Close your ${symbolOf(marketId, "")} position at market? Real money.`)) return;
     setProblem(null);
     try {
       const rules = await readMarket(marketId);
@@ -723,9 +750,7 @@ export function PositionsTab({ market, prices }: { market: TerminalMarket; price
                   <td>{mark ? formatPrice(mark, decimals) : "–"}</td>
                   <td className={position.unrealizedPnl >= 0 ? "gain" : "loss"}>{usd(position.unrealizedPnl)}</td>
                   <td>
-                    <button type="button" className="tp-link" onClick={() => close(position.size, position.marketId)}>
-                      Close
-                    </button>
+                    <ConfirmAction label="Close" question="Close at market?" confirmLabel="Close" onConfirm={() => close(position.size, position.marketId)} />
                   </td>
                 </tr>
               );
@@ -773,7 +798,6 @@ export function OrdersTab({ market }: { market: TerminalMarket }) {
   if (!session) return <TabNote address={address} />;
 
   const cancel = async (order: OpenOrder) => {
-    if (!window.confirm("Cancel this order on Lighter?")) return;
     setProblem(null);
     try {
       await cancelOrder(session, order.marketId, order.orderIndex);
@@ -810,9 +834,7 @@ export function OrdersTab({ market }: { market: TerminalMarket }) {
                 <td>{order.triggerPrice ? formatPrice(order.triggerPrice, market.priceDecimals) : "–"}</td>
                 <td>{order.reduceOnly ? "Yes" : "No"}</td>
                 <td>
-                  <button type="button" className="tp-link" onClick={() => cancel(order)}>
-                    Cancel
-                  </button>
+                  <ConfirmAction label="Cancel" question="Cancel this order?" confirmLabel="Yes, cancel" onConfirm={() => cancel(order)} />
                 </td>
               </tr>
             ))}
@@ -827,6 +849,90 @@ export function OrdersTab({ market }: { market: TerminalMarket }) {
 }
 
 /** How many positions the account holds, for the tab label (null before the key or the first read). */
+/**
+ * A table action that asks in place before it acts (a second click), never with a browser dialog: "Close" turns into
+ * "Close at market? [Close] [Keep]". Escape or Keep backs out; it also backs out on its own after 8 seconds.
+ */
+function ConfirmAction({ label, question, confirmLabel, onConfirm }: { label: string; question: string; confirmLabel: string; onConfirm: () => Promise<void> }) {
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(false), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
+  if (!armed) {
+    return (
+      <button type="button" className="tp-link" onClick={() => setArmed(true)}>
+        {label}
+      </button>
+    );
+  }
+  return (
+    <span className="tp-confirm" role="group" aria-label={question} onKeyDown={(event) => event.key === "Escape" && setArmed(false)}>
+      <span>{question}</span>
+      <button
+        type="button"
+        className="tp-confirm__yes"
+        disabled={busy}
+        autoFocus
+        onClick={async () => {
+          setBusy(true);
+          await onConfirm();
+          setBusy(false);
+          setArmed(false);
+        }}
+      >
+        {busy ? "Sending…" : confirmLabel}
+      </button>
+      <button type="button" className="tp-link" disabled={busy} onClick={() => setArmed(false)}>
+        Keep
+      </button>
+    </span>
+  );
+}
+
+/** The user's open position on one market and their recent fills there, for the chart (entry line and arrows). */
+export type OwnChart = { position: { size: number; entry: number } | null; fills: OwnFill[] };
+
+// One empty list, so the chart's memos do not recompute on every render before the fills arrive.
+const NO_FILLS: OwnFill[] = [];
+
+export function useOwnChart(market: TerminalMarket): OwnChart {
+  const { session } = useTradeSession();
+  const { account } = useLighterAccount(session);
+  const accountIndex = session?.accountIndex ?? -1;
+  const marketId = market.lighterMarketId;
+  const held = account?.positions.find((position) => position.marketId === marketId && position.size !== 0) ?? null;
+  // Fills tagged with what they were read for, so another account or market never shows the old ones.
+  const [loaded, setLoaded] = useState<{ key: string; fills: OwnFill[] } | null>(null);
+  const key = `${accountIndex}|${marketId}`;
+  // Read again when the position changes (the account poll sees a fill) or an order is sent or cancelled.
+  const sizeSeen = held ? String(held.size) : "0";
+  useEffect(() => {
+    if (accountIndex < 0) return;
+    let stale = false;
+    const load = () =>
+      readAccountFills(accountIndex, marketId)
+        .then((fills) => {
+          if (!stale) setLoaded({ key: `${accountIndex}|${marketId}`, fills });
+        })
+        .catch(() => undefined);
+    void load();
+    // Lighter needs a moment to list a fill after the order is taken.
+    const onChange = () => window.setTimeout(load, 2_500);
+    window.addEventListener(ORDERS_CHANGED, onChange);
+    return () => {
+      stale = true;
+      window.removeEventListener(ORDERS_CHANGED, onChange);
+    };
+  }, [accountIndex, marketId, sizeSeen]);
+  return {
+    position: held ? { size: held.size, entry: held.avgEntryPrice } : null,
+    fills: loaded?.key === key ? loaded.fills : NO_FILLS,
+  };
+}
+
 export function usePositionCount(): number | null {
   const { session } = useTradeSession();
   const { account } = useLighterAccount(session);

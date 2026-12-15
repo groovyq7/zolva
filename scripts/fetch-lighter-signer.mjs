@@ -1,6 +1,8 @@
 /**
  * Downloads Lighter's official WASM signer and Go's matching wasm_exec.js into workers/lighter/vendor/,
  * and refuses them unless their sha256 matches the pinned value. The files are not in git (7.6 MB binary).
+ * It also copies them to public/lighter/ for Zolva Terminal, which signs the user's own orders in the browser
+ * (lib/terminal/lighter-browser.ts); npm run deploy:prod runs this first.
  *
  *   npm run lighter:signer
  *
@@ -25,7 +27,9 @@ const FILES = [
 ];
 
 const dir = new URL("../workers/lighter/vendor/", import.meta.url);
+const publicDir = new URL("../public/lighter/", import.meta.url);
 mkdirSync(dir, { recursive: true });
+mkdirSync(publicDir, { recursive: true });
 for (const file of FILES) {
   const response = await fetch(file.url);
   if (!response.ok) throw new Error(`${file.name}: HTTP ${response.status}`);
@@ -33,5 +37,6 @@ for (const file of FILES) {
   const hash = createHash("sha256").update(bytes).digest("hex");
   if (hash !== file.sha256) throw new Error(`${file.name}: sha256 ${hash} does not match the pinned ${file.sha256}`);
   writeFileSync(new URL(file.name, dir), bytes);
+  writeFileSync(new URL(file.name, publicDir), bytes);
   console.log(`ok ${file.name} (${bytes.length} bytes)`);
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { TerminalChart } from "@/components/app/TerminalChart";
+import { TerminalTrade } from "@/components/app/TerminalTrade";
 import { LighterBadge } from "@/components/ui/LighterBadge";
 import { TrackedLink } from "@/components/ui/TrackedLink";
 import { percent, points } from "@/lib/format";
@@ -232,9 +233,6 @@ function ActivityTabs({ panel, loading }: { panel: TerminalPanel | null; loading
         <button className="term-tab" role="tab" type="button" aria-selected={tab === "trades"} onClick={() => setTab("trades")}>
           Recent trades
         </button>
-        <button className="term-tab" role="tab" type="button" aria-selected={false} disabled title="Your own Lighter positions come in v1">
-          Positions <span className="term-faint">· v1</span>
-        </button>
       </div>
       {loading ? (
         <p className="term-empty term-loading" aria-busy="true">Loading agent activity…</p>
@@ -276,7 +274,18 @@ function ActivityTabs({ panel, loading }: { panel: TerminalPanel | null; loading
 }
 
 /** Zolva Terminal v0: read-only. No orders, no real money; manual orders on the user's own Lighter account are v1. */
-export function Terminal({ market, panel: initialPanel, pending = false }: { market: TerminalMarket; panel: TerminalPanel | null; pending?: boolean }) {
+export function Terminal({
+  market,
+  panel: initialPanel,
+  pending = false,
+  tradingBlocked = false,
+}: {
+  market: TerminalMarket;
+  panel: TerminalPanel | null;
+  pending?: boolean;
+  /** The visitor's country may not trade real money (LIVE_BLOCKED_COUNTRIES, which includes Lighter's list). */
+  tradingBlocked?: boolean;
+}) {
   const { panel, loading } = useHourlyPanel(market.symbol, initialPanel, pending);
   const [timeframe, setTimeframe] = useState<Timeframe>("1h");
   const [showTrades, setShowTrades] = useState(true);
@@ -371,6 +380,8 @@ export function Terminal({ market, panel: initialPanel, pending = false }: { mar
       <aside className="term-right" aria-label="Zolva says">
         <ZolvaSays market={market} panel={panel} price={live?.price ?? null} loading={loading} />
 
+        <TerminalTrade market={market} lastPrice={live?.price ?? null} blocked={tradingBlocked} />
+
         <section className="term-panel term-agents">
           <div className="term-panel__title">Agents on {market.symbol} · vs holding</div>
           {loading ? (
@@ -395,10 +406,6 @@ export function Terminal({ market, panel: initialPanel, pending = false }: { mar
           <TrackedLink className="button button--primary term-cta__button" href={volTrendStudioHref(market.symbol)} event="first_agent_cta" detail={`terminal_make ${market.symbol}`}>
             Make this an agent
           </TrackedLink>
-          <div className="term-soon" aria-disabled="true">
-            <span>Trade on your own Lighter account</span>
-            <span>Coming in v1</span>
-          </div>
           <p className="term-disclaimer">Paper trading with virtual money. Past results do not predict future results. Not investment advice.</p>
           <div className="term-credit">
             <LighterBadge height={22} />

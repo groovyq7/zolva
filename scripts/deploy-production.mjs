@@ -62,6 +62,8 @@ async function main() {
 
   console.log(dev.PRIVY_APP_ID && dev.PRIVY_APP_SECRET ? "Privy: email and Google login on" : "Privy: not set in .dev.vars, wallet login only");
   console.log(dev.OPENROUTER_API_KEY ? "AI co-pilot: on" : "AI co-pilot: no OPENROUTER_API_KEY in .dev.vars, off");
+  // Lighter's signer for Zolva Terminal's own-account trading (public/lighter/), sha256 checked.
+  run("node", ["scripts/fetch-lighter-signer.mjs"]);
   run("npx", ["opennextjs-cloudflare", "build"]);
   run("npx", ["opennextjs-cloudflare", "deploy"]);
 

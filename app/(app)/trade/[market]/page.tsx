@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
 import { Terminal } from "@/components/app/Terminal";
+import { countryFromHeaders, isLiveBlockedCountry } from "@/lib/auth/geo";
 import { terminalMarketOf } from "@/lib/terminal/markets";
 import { peekTerminalPanel } from "@/lib/terminal/panel-data";
 
@@ -36,5 +38,7 @@ export default async function TradePage({ params }: PageProps<"/trade/[market]">
     // The chart still works from Lighter without the panel; the panel says it is unavailable.
     console.error("terminal page panel", market.symbol, cause);
   }
-  return <Terminal market={market} panel={panel} pending={pending} />;
+  // Real money trading follows the same country rule as live agents (it includes Lighter's restricted list).
+  const tradingBlocked = isLiveBlockedCountry(countryFromHeaders(await headers()));
+  return <Terminal market={market} panel={panel} pending={pending} tradingBlocked={tradingBlocked} />;
 }

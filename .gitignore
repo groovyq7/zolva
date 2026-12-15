@@ -67,3 +67,6 @@ CLAUDE.md
 
 # Claude Code session worktrees
 .claude/worktrees/
+
+# Lighter's signer for the browser (npm run lighter:signer copies it here, hash checked)
+/public/lighter/

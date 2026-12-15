@@ -60,6 +60,14 @@ v0 needs no real money work, no new secrets and no migrations (unless step 5 bel
 
 ### v1 (target: late January / February): manual orders on the user's own Lighter account
 
+**Owner 2026-12-15: started ("Yes, start v1"), without asking Lighter first (owner's call).** Checked that day:
+a deliberately invalid sendTx from Indonesia got Lighter's validation error ("invalid base amount"), not
+"restricted jurisdiction": orders from ID are accepted; only the websocket refused this machine. Indonesia is not in
+Lighter's restricted list. sendTx and the account endpoints answer the browser with CORS. The official signer
+(lighter-go v1.0.12 web-wasm, already pinned for the live agent) runs in the browser, so no new package. Keys go in
+a **free** key slot (`apikeys?api_key_index=255` lists them), never over another app's key. The terminal still
+refuses `LIVE_BLOCKED_COUNTRIES` (which includes Lighter's list) and never relays orders. Attribution is phase 2.
+
 **Owner 2026-12-14: postponed ("tunda v1, perkuat v0 dulu").** Lighter refused this machine's region on its websocket
 ("restricted jurisdiction"), so orders from the browser may be refused there too, and v1's audience would be the
 regions Lighter allows. v0.1 strengthens the agent layer first.

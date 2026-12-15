@@ -13438,6 +13438,8 @@ td .leaderboard__pnl {
 .term-head { order: 2; }
 .term-chart-panel { order: 3; }
 .term-says { order: 4; }
+/* Same order as Zolva says, after it in the page: the signal first, then trading on it. */
+.term-trade { order: 4; }
 .term-agents { order: 5; }
 .term-cta { order: 6; }
 .term-activity { order: 7; }
@@ -13973,17 +13975,57 @@ td .leaderboard__pnl {
 
 .term-cta__button { justify-content: center; width: 100%; }
 
-.term-soon {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-75);
-  padding: 10px 12px;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-xl);
-  color: var(--color-text-faint);
-  font-size: 12px;
-  cursor: not-allowed;
+/* v1: trading on the user's own Lighter account (components/app/TerminalTrade.tsx). */
+.term-trade { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+.term-trade__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.term-trade__link { background: none; border: 0; padding: 0; color: var(--color-text-muted); font-size: 12px; cursor: pointer; text-decoration: underline; }
+.term-trade__connect { display: flex; flex-direction: column; gap: 10px; }
+.term-trade__connect p { margin: 0; color: var(--color-text-muted); line-height: 1.5; }
+.term-trade__risks { margin: 0; padding-left: 18px; color: var(--color-text-muted); font-size: 12px; line-height: 1.5; }
+.term-trade__check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--color-text-muted); }
+.term-trade__accounts { display: flex; flex-direction: column; gap: 6px; }
+.term-trade__form { display: flex; flex-direction: column; gap: 10px; }
+.term-trade__seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: var(--radius-full); background: var(--color-tint); }
+.term-trade__seg button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  cursor: pointer;
 }
+.term-trade__seg button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-text); }
+.term-trade__seg button.is-buy { background: var(--color-gain-soft); color: var(--color-gain); }
+.term-trade__seg button.is-sell { background: var(--color-loss-soft); color: var(--color-loss); }
+.term-trade__seg--small button { padding: 5px 10px; font-size: 12px; }
+.term-trade__field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-muted); }
+.term-trade__field input,
+.term-trade__field select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.term-trade__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.term-trade__leverage { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
+.term-trade__review { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xl); }
+.term-trade__review p { margin: 0; line-height: 1.45; }
+.term-trade__actions { display: flex; gap: 8px; }
+.term-trade__go-buy { background: var(--color-gain); color: var(--color-on-text); }
+.term-trade__go-sell { background: var(--color-loss); color: var(--color-on-text); }
+.term-trade__error { margin: 0; color: var(--color-loss); font-size: 12px; }
+.term-trade__ok { margin: 0; color: var(--color-gain); font-size: 12px; }
+.term-trade__account { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--color-border); }
+.term-trade__balance { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+.term-trade__balance b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.term-trade__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.term-trade__list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.term-trade__list .button { grid-row: span 2; padding: 4px 10px; font-size: 12px; }
 
 .term-cta .term-disclaimer {
   color: var(--color-text-faint);

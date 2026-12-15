@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { TerminalChart } from "@/components/app/TerminalChart";
 import { LighterBadge } from "@/components/ui/LighterBadge";
+import { TrackedLink } from "@/components/ui/TrackedLink";
 import { percent, points } from "@/lib/format";
 import { formatPrice, LIGHTER_API, sideWord, TIMEFRAMES, type Timeframe } from "@/lib/terminal/chart";
 import { TERMINAL_MARKETS, VOL_TREND_PROOF_PATH, type TerminalMarket } from "@/lib/terminal/markets";
@@ -134,7 +135,7 @@ function TradeChip({ trade }: { trade: TradeView }) {
 /** "48 hours" or "7 days": how far back the markers and recent trades reach. */
 const windowLabel = (hours: number) => (hours % 24 === 0 && hours > 48 ? `${hours / 24} days` : `${hours} hours`);
 
-function AgentRow({ agent }: { agent: AgentView }) {
+function AgentRow({ agent, symbol }: { agent: AgentView; symbol: string }) {
   return (
     <li className="term-agent-row">
       <Link className="term-agent" href={agent.proof}>
@@ -151,10 +152,10 @@ function AgentRow({ agent }: { agent: AgentView }) {
         </span>
       </Link>
       {agent.copy && (
-        <Link className="term-agent__copy" href={agent.copy} title={`Start a paper agent from the rules of ${agent.name}`}>
+        <TrackedLink className="term-agent__copy" href={agent.copy} title={`Start a paper agent from the rules of ${agent.name}`} event="first_agent_cta" detail={`terminal_copy ${symbol}`}>
           <i className="ph ph-copy" aria-hidden="true" />
           Copy to Studio
-        </Link>
+        </TrackedLink>
       )}
     </li>
   );
@@ -377,7 +378,7 @@ export function Terminal({ market, panel: initialPanel, pending = false }: { mar
           ) : agents.length ? (
             <ul className="term-agents__list">
               {agents.map((agent) => (
-                <AgentRow key={agent.id} agent={agent} />
+                <AgentRow key={agent.id} agent={agent} symbol={market.symbol} />
               ))}
             </ul>
           ) : (
@@ -391,9 +392,9 @@ export function Terminal({ market, panel: initialPanel, pending = false }: { mar
           <p>
             Start from the Vol Trend rule on {market.symbol} with virtual dollars and real prices. It decides every hour and explains each move.
           </p>
-          <Link className="button button--primary term-cta__button" href={volTrendStudioHref(market.symbol)}>
+          <TrackedLink className="button button--primary term-cta__button" href={volTrendStudioHref(market.symbol)} event="first_agent_cta" detail={`terminal_make ${market.symbol}`}>
             Make this an agent
-          </Link>
+          </TrackedLink>
           <div className="term-soon" aria-disabled="true">
             <span>Trade on your own Lighter account</span>
             <span>Coming in v1</span>

@@ -9,7 +9,9 @@
  *   login_dismiss    the login window was closed without a login (detail: where it opened and
  *                    the option tried, e.g. "studio privy")
  *   launch_ok        an agent was launched (detail: "paper" or "live")
- *   first_agent_cta  a first-agent button on the dashboard or Swap page was used (detail: where)
+ *   first_agent_cta  a button that starts an agent was used (detail: where): the dashboard, Swap, and on
+ *                    Zolva Terminal "terminal_make <market>" (Make this an agent) or "terminal_copy <market>"
+ *                    (Copy to Studio under an agent)
  *
  * login_ok and launch_ok are recorded on the server (lib/funnel-server.ts) by the routes that do
  * the work, because ad and tracker blockers stop some browsers from sending any event: on

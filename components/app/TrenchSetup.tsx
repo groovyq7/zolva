@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { DEFAULT_BIO } from "@/components/app/TrenchCreate";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useAuth } from "@/components/ui/Providers";
 import { EXPLORER_URL } from "@/lib/chain";
 import { shortAddress } from "@/lib/format";
@@ -40,6 +41,7 @@ export function TrenchSetup({ agent, minCapitalUsd, maxCapitalUsd }: { agent: Ag
   const { privy, address } = useAuth();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const [wallet, setWallet] = useState<WalletStatus>(null);
   const [handle, setHandle] = useState("");
   const [bio, setBio] = useState(DEFAULT_BIO);
@@ -122,18 +124,32 @@ export function TrenchSetup({ agent, minCapitalUsd, maxCapitalUsd }: { agent: Ag
     }
   };
 
-  const archive = () =>
-    run("archive", async () => {
-      if (!window.confirm("Archive this agent? It is hidden from your list and can never trade again. Its Rushr profile stays on Rushr.")) return;
+  const archive = async () => {
+    const sure = await confirm({
+      title: "Archive this agent?",
+      points: ["It is hidden from your list and can never trade again.", "Its Rushr profile stays on Rushr."],
+      confirmLabel: "Archive agent",
+      tone: "danger",
+    });
+    if (!sure) return;
+    await run("archive", async () => {
       await post(agent.id, { step: "archive" });
       router.push("/trenches");
     });
+  };
 
-  const withdraw = () =>
-    run("withdraw", async () => {
-      if (!window.confirm("Send all ETH in the agent wallet back to your Zolva wallet and close this agent for good?")) return;
+  const withdraw = async () => {
+    const sure = await confirm({
+      title: "Withdraw and close this agent?",
+      points: ["All ETH in the agent wallet goes back to your Zolva wallet.", "The agent closes for good."],
+      confirmLabel: "Withdraw and close",
+      tone: "danger",
+    });
+    if (!sure) return;
+    await run("withdraw", async () => {
       await post(agent.id, { step: "withdraw" });
     });
+  };
 
   const walletLink = agent.walletAddress ? (
     <a className="text-link" href={`${EXPLORER_URL}/address/${agent.walletAddress}`} target="_blank" rel="noopener noreferrer">
@@ -214,6 +230,7 @@ export function TrenchSetup({ agent, minCapitalUsd, maxCapitalUsd }: { agent: Ag
   const running = agent.status !== "setup";
   return (
     <section className="card trench-setup" aria-label={running ? "Wallet" : "Set it up"}>
+      {dialog}
       {running ? (
         <>
           <h2 className="card__title">Wallet</h2>

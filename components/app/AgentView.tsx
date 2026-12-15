@@ -8,6 +8,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 
 import { ShareMenu } from "@/components/app/ShareMenu";
 import { SellPositionButton } from "@/components/app/SwapDialog";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Providers";
 import { LineChart } from "@/components/ui/LineChart";
 import { EXPLORER_URL } from "@/lib/chain";
@@ -126,6 +127,7 @@ export function AgentView({
   const [showHolds, setShowHolds] = useState(false);
   const [busy, setBusy] = useState(false);
   const pauseRef = useRef<HTMLDialogElement>(null);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const liveRef = useRef<HTMLDialogElement>(null);
   const tokenRef = useRef<HTMLDialogElement>(null);
   const publishRef = useRef<HTMLDialogElement>(null);
@@ -451,7 +453,19 @@ export function AgentView({
             type="button"
             disabled={busy}
             onClick={async () => {
-              if (!window.confirm("Pause this agent and close every position on Lighter now, at market price? This uses real money and cannot be undone.")) return;
+              const sure = await confirm({
+                title: `Close all of ${agent.name}'s positions?`,
+                points: [
+                  "It pauses the agent and closes every position on Lighter now, at market price.",
+                  <strong key="money" className="loss">
+                    This uses real money and cannot be undone.
+                  </strong>,
+                  "You can resume the agent later; it starts from no positions.",
+                ],
+                confirmLabel: "Pause and close all",
+                tone: "danger",
+              });
+              if (!sure) return;
               setBusy(true);
               const response = await fetch("/api/live/close-all", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId: agent.id }) }).catch(() => null);
               const body = (await response?.json().catch(() => null)) as { error?: string | null; orders?: { token: string; status: string }[] } | null;
@@ -818,6 +832,7 @@ export function AgentView({
       <div className="container page">
         {header}
         {isOwner && pauseDialog}
+        {confirmDialog}
         {isOwner && liveDialog}
         {isOwner && tokenDialog}
         {isOwner && publishDialog}
@@ -927,6 +942,7 @@ export function AgentView({
     <div className="container page">
       {header}
       {isOwner && pauseDialog}
+      {confirmDialog}
       {isOwner && liveDialog}
       {isOwner && tokenDialog}
       {isOwner && publishDialog}

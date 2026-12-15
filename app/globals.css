@@ -590,6 +590,12 @@ main:focus {
   color: var(--color-text);
 }
 
+/* Confirm button for actions that sell, close or cannot be undone (components/ui/ConfirmDialog.tsx). */
+.button--danger {
+  background: var(--color-loss);
+  color: var(--color-on-text);
+}
+
 @media (hover: hover) {
   .button--primary:hover:not([disabled]) {
     background: var(--color-text-hover);

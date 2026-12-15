@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useConfirm, type ConfirmOptions } from "@/components/ui/ConfirmDialog";
+
 type Status = "setup" | "active" | "paused" | "halted" | "closed";
 
 /**
@@ -13,9 +15,10 @@ export function TrenchControls({ agentId, status, setupDone }: { agentId: string
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
 
-  const step = async (name: string, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+  const step = async (name: string, ask?: ConfirmOptions) => {
+    if (ask && !(await confirm(ask))) return;
     setBusy(name);
     setError(null);
     try {
@@ -32,6 +35,7 @@ export function TrenchControls({ agentId, status, setupDone }: { agentId: string
 
   return (
     <div className="trench-controls">
+      {dialog}
       <div className="trench-controls__buttons">
         {status === "setup" || status === "paused" ? (
           <button className="button button--primary" type="button" disabled={Boolean(busy) || !setupDone} onClick={() => void step(status === "setup" ? "start" : "resume")}>
@@ -50,7 +54,14 @@ export function TrenchControls({ agentId, status, setupDone }: { agentId: string
             className="button trench-controls__stop"
             type="button"
             disabled={Boolean(busy)}
-            onClick={() => void step("sell_all", "Sell every token this agent holds on the next minute and stop it for good? It can't be restarted.")}
+            onClick={() =>
+              void step("sell_all", {
+                title: "Sell everything and stop?",
+                points: ["It sells every token this agent holds on the next minute.", "Then it stops for good: it can't be restarted."],
+                confirmLabel: "Sell everything & stop",
+                tone: "danger",
+              })
+            }
           >
             <i className="ph ph-stop-circle" aria-hidden="true" />
             {busy === "sell_all" ? "Stopping…" : "Sell everything & stop"}

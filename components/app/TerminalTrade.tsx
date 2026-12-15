@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useAuth } from "@/components/ui/Providers";
 import type { LighterAccount } from "@/lib/live/lighter";
@@ -26,6 +26,7 @@ import {
   depositCalls,
   LEVERAGE_CHOICES,
   LIGHTER_FUNDS,
+  MARKET_SLIPPAGE_BPS,
   MAX_ORDER_USD,
   planClose,
   planTicket,
@@ -44,9 +45,14 @@ import { hasInjectedWallet, sendFromBrowserWallet, WalletError } from "@/lib/wal
  * log in, deposit USDG once (the first deposit creates the Lighter account), enable trading with one signed message,
  * trade. Orders are signed in this browser with Lighter's own signer and sent straight to Lighter
  * (lib/terminal/lighter-browser.ts); Zolva's server never sees the key or holds the money.
+ *
+ * Exports the order panel (right column) and the Positions and Open orders tabs (under the chart). They share the
+ * key (useTradeSession) and the account (useLighterAccount), so the account is read once however many parts show it.
  */
 
 export type LoginMethod = "privy" | "wallet" | null;
+
+// ---------- Shared state ----------
 
 // The key lives in localStorage, one entry per login; React reads it through an external store so server and first
 // render agree (null).
@@ -61,29 +67,107 @@ function sessionSnapshot(address: string): LighterSession | null {
   return value;
 }
 const notifySession = () => sessionListeners.forEach((listener) => listener());
-function useSession(address: string | null): LighterSession | null {
-  return useSyncExternalStore(
-    (listener) => {
-      sessionListeners.add(listener);
-      window.addEventListener("storage", listener);
-      return () => {
-        sessionListeners.delete(listener);
-        window.removeEventListener("storage", listener);
-      };
-    },
+function subscribeSession(listener: () => void) {
+  sessionListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    sessionListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+/** The Zolva login and, when trading is enabled in this browser, its Lighter key. */
+export function useTradeSession(): { address: string | null; session: LighterSession | null } {
+  const { address } = useAuth();
+  const session = useSyncExternalStore(
+    subscribeSession,
     () => (address ? sessionSnapshot(address) : null),
     () => null,
   );
+  return { address, session };
 }
+
+/**
+ * One poller per Lighter account for every part of the page that shows it (every 10 seconds while the tab is
+ * visible). `refreshAccount()` asks for a read soon after an order, a cancel or a deposit.
+ */
+type AccountState = { account: LighterAccount | null; error: string | null };
+const emptyAccount: AccountState = { account: null, error: null };
+const accountStore = { index: -1, state: emptyAccount, listeners: new Set<() => void>(), timer: 0 };
+
+async function loadAccount(index: number) {
+  if (document.hidden) return;
+  try {
+    const account = await readAccount(index);
+    if (accountStore.index !== index) return;
+    accountStore.state = { account, error: null };
+  } catch (cause) {
+    if (accountStore.index !== index) return;
+    accountStore.state = { ...accountStore.state, error: errorText(cause, "Could not read your Lighter account.") };
+  }
+  accountStore.listeners.forEach((listener) => listener());
+}
+
+/** Reads the account again shortly (after an order, a cancel, a deposit or a withdrawal). */
+export function refreshAccount(delayMs = 1500) {
+  const index = accountStore.index;
+  if (index >= 0) window.setTimeout(() => void loadAccount(index), delayMs);
+}
+
+export function useLighterAccount(session: LighterSession | null): AccountState {
+  const index = session?.accountIndex ?? -1;
+  // Stable per account: a new subscribe function each render would unsubscribe and start a fresh read every time.
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (index < 0) return () => undefined;
+      accountStore.listeners.add(listener);
+      if (accountStore.index !== index) {
+        window.clearInterval(accountStore.timer);
+        accountStore.index = index;
+        accountStore.state = emptyAccount;
+        void loadAccount(index);
+        accountStore.timer = window.setInterval(() => void loadAccount(index), 10_000);
+      }
+      // A page opened in the background skips its reads; read as soon as it is shown.
+      const onVisible = () => {
+        if (!document.hidden) void loadAccount(index);
+      };
+      document.addEventListener("visibilitychange", onVisible);
+      return () => {
+        document.removeEventListener("visibilitychange", onVisible);
+        accountStore.listeners.delete(listener);
+        if (!accountStore.listeners.size) {
+          window.clearInterval(accountStore.timer);
+          accountStore.index = -1;
+        }
+      };
+    },
+    [index],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => (index >= 0 && accountStore.index === index ? accountStore.state : emptyAccount),
+    () => emptyAccount,
+  );
+}
+
+/** Fired after an order or a cancel, so the open orders tab reads again. */
+const ORDERS_CHANGED = "zolva:lighter-orders";
+
+// ---------- Helpers ----------
 
 type Status = { tone: "ok" | "error" | "busy"; text: string } | null;
 
 const usd = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const numberOrUndefined = (text: string) => (text.trim() === "" ? undefined : Number(text));
 const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`;
-const errorText = (cause: unknown, fallback: string) => (cause instanceof WalletError ? cause.message || "Closed in the wallet." : cause instanceof Error ? cause.message : fallback);
-const statusClass = (status: NonNullable<Status>) => (status.tone === "error" ? "term-trade__error" : status.tone === "busy" ? "term-muted term-loading" : "term-trade__ok");
+function errorText(cause: unknown, fallback: string): string {
+  if (cause instanceof WalletError) return cause.message || "Closed in the wallet.";
+  return cause instanceof Error ? cause.message : fallback;
+}
+const statusClass = (status: NonNullable<Status>) => (status.tone === "error" ? "tp-msg tp-msg--error" : status.tone === "busy" ? "tp-msg term-loading" : "tp-msg tp-msg--ok");
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const symbolOf = (marketId: number, fallback: string) => TERMINAL_MARKETS.find((entry) => entry.lighterMarketId === marketId)?.symbol ?? fallback;
 
 /** How this login signs and sends: the Privy window for email and Google, the browser wallet for wallet logins. */
 function useWalletActions(address: string, loginMethod: LoginMethod) {
@@ -134,6 +218,18 @@ function readAmount(text: string, max: number | null, overMax: string): { raw: b
   return { raw, value, problem };
 }
 
+/** A row of the panel: a label on the left, a value on the right. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="tp-row">
+      <span>{label}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+// ---------- Funds ----------
+
 /** Moves USDG from the login wallet to its Lighter account: approve exactly the amount, then deposit. */
 function Deposit({ address, loginMethod, first, onDone }: { address: string; loginMethod: LoginMethod; first: boolean; onDone: () => void }) {
   const { send } = useWalletActions(address, loginMethod);
@@ -180,25 +276,19 @@ function Deposit({ address, loginMethod, first, onDone }: { address: string; log
   };
 
   return (
-    <div className="term-trade__funds">
-      <p className="term-muted">
-        {first ? "Your Lighter account opens with your first deposit. " : ""}
-        Deposit USDG from your Zolva wallet <span className="term-faint">({shortAddress(address)})</span> on Robinhood Chain.
-      </p>
-      <div className="term-trade__balance-line term-faint">
-        <span>In your wallet: {funds === null || funds.usdg === null ? "…" : usd(funds.usdg)} USDG</span>
-        {funds?.eth === 0 && <span className="term-trade__error">No ETH for gas</span>}
-      </div>
-      <div className="term-trade__leverage">
-        <label className="term-trade__field">
-          <span>Amount (USDG)</span>
-          <input inputMode="decimal" placeholder={`min ${LIGHTER_FUNDS.minUsd}`} value={amount} onChange={(event) => setAmount(event.target.value)} />
-        </label>
-        <button type="button" className="button button--primary" disabled={busy || raw === null || problem !== null} onClick={deposit}>
-          Deposit
-        </button>
-      </div>
-      {problem && <p className="term-trade__error">{problem}</p>}
+    <div className="tp-stack">
+      {first && <p className="tp-note">Your Lighter account opens with your first deposit.</p>}
+      <Row label="Wallet">{shortAddress(address)}</Row>
+      <Row label="USDG in wallet">{funds === null || funds.usdg === null ? "…" : usd(funds.usdg)}</Row>
+      {funds?.eth === 0 && <p className="tp-msg tp-msg--error">No ETH for gas on Robinhood Chain.</p>}
+      <label className="tp-input">
+        <input inputMode="decimal" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Deposit amount in USDG" />
+        <span>USDG</span>
+      </label>
+      <button type="button" className="tp-action" disabled={busy || raw === null || problem !== null} onClick={deposit}>
+        Deposit to Lighter
+      </button>
+      {problem && <p className="tp-msg tp-msg--error">{problem}</p>}
       {status && <p className={statusClass(status)}>{status.text}</p>}
     </div>
   );
@@ -226,24 +316,23 @@ function Withdraw({ session, available, onDone }: { session: LighterSession; ava
   };
 
   return (
-    <div className="term-trade__funds">
-      <p className="term-muted">
-        Back to your Zolva wallet <span className="term-faint">({shortAddress(session.address)})</span>. Lighter only pays a withdrawal to the account&apos;s own wallet.
-      </p>
-      <div className="term-trade__leverage">
-        <label className="term-trade__field">
-          <span>Amount (USDG){available !== null ? ` · ${usd(available)} available` : ""}</span>
-          <input inputMode="decimal" placeholder={`min ${LIGHTER_FUNDS.minUsd}`} value={amount} onChange={(event) => setAmount(event.target.value)} />
-        </label>
-        <button type="button" className="button button--ghost" disabled={busy || raw === null || problem !== null} onClick={withdraw}>
-          Withdraw
-        </button>
-      </div>
-      {problem && <p className="term-trade__error">{problem}</p>}
+    <div className="tp-stack">
+      <Row label="To your wallet">{shortAddress(session.address)}</Row>
+      <label className="tp-input">
+        <input inputMode="decimal" placeholder="Amount" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label="Withdraw amount in USDG" />
+        <span>USDG</span>
+      </label>
+      <button type="button" className="tp-action" disabled={busy || raw === null || problem !== null} onClick={withdraw}>
+        Withdraw
+      </button>
+      {problem && <p className="tp-msg tp-msg--error">{problem}</p>}
       {status && <p className={statusClass(status)}>{status.text}</p>}
+      <p className="tp-note">Lighter only pays a withdrawal to the account&apos;s own wallet.</p>
     </div>
   );
 }
+
+// ---------- Setup ----------
 
 /** Logged in, no key in this browser yet: find the Lighter account, open it with a deposit if needed, enable trading. */
 function Setup({ address, loginMethod }: { address: string; loginMethod: LoginMethod }) {
@@ -272,12 +361,13 @@ function Setup({ address, loginMethod }: { address: string; loginMethod: LoginMe
     };
   }, [address, deposited]);
 
-  if (accounts === null) return <p className="term-muted term-loading">Looking for your Lighter account…</p>;
+  if (accounts === null) return <p className="tp-msg term-loading">Looking for your Lighter account…</p>;
   if (!accounts.length) {
     return (
       <>
+        <h3 className="tp-heading">Fund your Lighter account</h3>
         <Deposit address={address} loginMethod={loginMethod} first onDone={() => setDeposited((value) => value + 1)} />
-        {deposited > 0 && <p className="term-muted term-loading">Waiting for Lighter to open your account…</p>}
+        {deposited > 0 && <p className="tp-msg term-loading">Waiting for Lighter to open your account…</p>}
       </>
     );
   }
@@ -298,50 +388,62 @@ function Setup({ address, loginMethod }: { address: string; loginMethod: LoginMe
   };
 
   return (
-    <div className="term-trade__connect">
-      <p>
-        Your Lighter account {account.index} <span className="term-faint">· {usd(account.collateral)}</span> is ready. Enable trading once on this browser: your wallet signs one free message
-        that adds a trading key to the account. Orders go from your browser straight to Lighter; Zolva never sees the key or holds your money.
+    <div className="tp-stack">
+      <h3 className="tp-heading">Enable trading</h3>
+      <Row label="Lighter account">{account.index}</Row>
+      <Row label="Balance">{usd(account.collateral)}</Row>
+      <p className="tp-note">
+        Your wallet signs one free message that adds a trading key for this browser. Orders go from here straight to Lighter; Zolva never sees the key or holds your money.
       </p>
-      <ul className="term-trade__risks">
+      <ul className="tp-risks">
         <li>Real money. Perps can lose more than you expect quickly, especially with leverage.</li>
         <li>Zolva&apos;s agents and signals are not advice. Past results do not predict future results.</li>
-        <li>The key stays in this browser. Anyone with this device can trade your account; disconnect on shared devices.</li>
+        <li>Anyone with this device can trade your account; disconnect on shared devices.</li>
       </ul>
-      <label className="term-trade__check">
-        <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} /> I understand and trade at my own risk.
+      <label className="tp-check">
+        <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} /> I understand and trade at my own risk
       </label>
-      <button type="button" className="button button--primary term-cta__button" disabled={!agreed || busy} onClick={enable}>
+      <button type="button" className="tp-action" disabled={!agreed || busy} onClick={enable}>
         Enable trading
       </button>
-      {busy && <p className="term-muted term-loading">Confirm in the wallet window, then Lighter adds the key (a few seconds)…</p>}
-      {error && <p className="term-trade__error">{error}</p>}
+      {busy && <p className="tp-msg term-loading">Confirm in the wallet window, then Lighter adds the key…</p>}
+      {error && <p className="tp-msg tp-msg--error">{error}</p>}
     </div>
   );
 }
 
-function OrderForm({ session, market, lastPrice, onSent }: { session: LighterSession; market: TerminalMarket; lastPrice: number | null; onSent: () => void }) {
+// ---------- Order form ----------
+
+const PERCENTS = [25, 50, 75, 100];
+
+function OrderForm({ session, market, lastPrice, available }: { session: LighterSession; market: TerminalMarket; lastPrice: number | null; available: number | null }) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [type, setType] = useState<"market" | "limit">("market");
   const [size, setSize] = useState("");
   const [limit, setLimit] = useState("");
   const [postOnly, setPostOnly] = useState(false);
   const [reduceOnly, setReduceOnly] = useState(false);
+  const [withExits, setWithExits] = useState(false);
   const [stopLoss, setStopLoss] = useState("");
   const [takeProfit, setTakeProfit] = useState("");
   const [leverage, setLeverageChoice] = useState<number>(1);
   const [review, setReview] = useState<Extract<OrderPlanResult, { ok: true }> | null>(null);
   const [status, setStatus] = useState<Status>(null);
 
+  const sizeUsd = Number(size) || 0;
+  const price = type === "limit" ? Number(limit) || lastPrice : lastPrice;
+  // The most this account can open at the chosen leverage, within the terminal's cap per order.
+  const maxUsd = available === null ? null : Math.min(MAX_ORDER_USD, Math.floor(available * leverage));
+
   const ticket = (): OrderTicket => ({
     side,
     type,
-    sizeUsd: Number(size),
+    sizeUsd,
     limitPrice: type === "limit" ? Number(limit) : undefined,
     postOnly: type === "limit" && postOnly,
     reduceOnly,
-    stopLoss: numberOrUndefined(stopLoss),
-    takeProfit: numberOrUndefined(takeProfit),
+    stopLoss: withExits && !reduceOnly ? numberOrUndefined(stopLoss) : undefined,
+    takeProfit: withExits && !reduceOnly ? numberOrUndefined(takeProfit) : undefined,
   });
 
   const prepare = async () => {
@@ -368,8 +470,9 @@ function OrderForm({ session, market, lastPrice, onSent }: { session: LighterSes
       await placeOrders(session, review.orders);
       setReview(null);
       setSize("");
-      setStatus({ tone: "ok", text: "Sent to Lighter. Positions and orders below update in a few seconds." });
-      onSent();
+      setStatus({ tone: "ok", text: "Sent to Lighter. Positions and orders update in a few seconds." });
+      refreshAccount();
+      window.dispatchEvent(new Event(ORDERS_CHANGED));
     } catch (cause) {
       setStatus({ tone: "error", text: errorText(cause, "Lighter did not take the order.") });
     }
@@ -386,279 +489,346 @@ function OrderForm({ session, market, lastPrice, onSent }: { session: LighterSes
   };
 
   const busy = status?.tone === "busy";
+  const sideWord = side === "buy" ? "long" : "short";
   return (
-    <div className="term-trade__form">
-      <div className="term-trade__seg" role="group" aria-label="Side">
-        <button type="button" className={side === "buy" ? "is-buy" : ""} aria-pressed={side === "buy"} onClick={() => setSide("buy")}>
-          Buy · Long
+    <div className="tp-stack">
+      <div className="tp-side" role="group" aria-label="Side">
+        <button type="button" className={side === "buy" ? "is-long" : ""} aria-pressed={side === "buy"} onClick={() => setSide("buy")}>
+          Long
         </button>
-        <button type="button" className={side === "sell" ? "is-sell" : ""} aria-pressed={side === "sell"} onClick={() => setSide("sell")}>
-          Sell · Short
-        </button>
-      </div>
-      <div className="term-trade__seg term-trade__seg--small" role="group" aria-label="Order type">
-        <button type="button" aria-pressed={type === "market"} onClick={() => setType("market")}>
-          Market
-        </button>
-        <button type="button" aria-pressed={type === "limit"} onClick={() => setType("limit")}>
-          Limit
-        </button>
-      </div>
-      <label className="term-trade__field">
-        <span>Size (USD)</span>
-        <input inputMode="decimal" placeholder={`10 – ${MAX_ORDER_USD}`} value={size} onChange={(event) => setSize(event.target.value)} />
-      </label>
-      {type === "limit" && (
-        <>
-          <label className="term-trade__field">
-            <span>Limit price</span>
-            <input inputMode="decimal" placeholder={lastPrice ? formatPrice(lastPrice, market.priceDecimals) : ""} value={limit} onChange={(event) => setLimit(event.target.value)} />
-          </label>
-          <label className="term-trade__check">
-            <input type="checkbox" checked={postOnly} onChange={(event) => setPostOnly(event.target.checked)} /> Post only (maker)
-          </label>
-        </>
-      )}
-      <label className="term-trade__check">
-        <input type="checkbox" checked={reduceOnly} onChange={(event) => setReduceOnly(event.target.checked)} /> Reduce only
-      </label>
-      {!reduceOnly && (
-        <div className="term-trade__pair">
-          <label className="term-trade__field">
-            <span>Stop loss</span>
-            <input inputMode="decimal" placeholder="optional" value={stopLoss} onChange={(event) => setStopLoss(event.target.value)} />
-          </label>
-          <label className="term-trade__field">
-            <span>Take profit</span>
-            <input inputMode="decimal" placeholder="optional" value={takeProfit} onChange={(event) => setTakeProfit(event.target.value)} />
-          </label>
-        </div>
-      )}
-      <div className="term-trade__leverage">
-        <label className="term-trade__field">
-          <span>Leverage on {market.symbol}</span>
-          <select value={leverage} onChange={(event) => setLeverageChoice(Number(event.target.value))}>
-            {LEVERAGE_CHOICES.map((choice) => (
-              <option key={choice} value={choice}>
-                {choice}x
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" className="button button--ghost" disabled={busy} onClick={applyLeverage}>
-          Set
+        <button type="button" className={side === "sell" ? "is-short" : ""} aria-pressed={side === "sell"} onClick={() => setSide("sell")}>
+          Short
         </button>
       </div>
 
+      <div className="tp-tabs" role="tablist" aria-label="Order type">
+        <button type="button" role="tab" aria-selected={type === "market"} onClick={() => setType("market")}>
+          Market
+        </button>
+        <button type="button" role="tab" aria-selected={type === "limit"} onClick={() => setType("limit")}>
+          Limit
+        </button>
+        <span className="tp-tabs__lev">
+          <select value={leverage} onChange={(event) => setLeverageChoice(Number(event.target.value))} aria-label={`Leverage on ${market.symbol}`}>
+            {LEVERAGE_CHOICES.map((choice) => (
+              <option key={choice} value={choice}>
+                Cross {choice}x
+              </option>
+            ))}
+          </select>
+          <button type="button" className="tp-link" disabled={busy} onClick={applyLeverage} title={`Set ${leverage}x on Lighter`}>
+            Set
+          </button>
+        </span>
+      </div>
+
+      <Row label="Available to trade">{available === null ? "…" : usd(available)}</Row>
+
+      {type === "limit" && (
+        <label className="tp-input">
+          <span className="tp-input__label">Price</span>
+          <input inputMode="decimal" placeholder={lastPrice ? formatPrice(lastPrice, market.priceDecimals) : ""} value={limit} onChange={(event) => setLimit(event.target.value)} />
+          <span>USD</span>
+        </label>
+      )}
+      <label className="tp-input">
+        <span className="tp-input__label">Size</span>
+        <input inputMode="decimal" placeholder="0" value={size} onChange={(event) => setSize(event.target.value)} />
+        <span>USD</span>
+      </label>
+      <div className="tp-percents" role="group" aria-label="Size as a share of what you can open">
+        {PERCENTS.map((percent) => (
+          <button key={percent} type="button" disabled={!maxUsd} onClick={() => setSize(String(Math.floor(((maxUsd ?? 0) * percent) / 100)))}>
+            {percent}%
+          </button>
+        ))}
+      </div>
+
+      <div className="tp-checks">
+        <label className="tp-check">
+          <input type="checkbox" checked={reduceOnly} onChange={(event) => setReduceOnly(event.target.checked)} /> Reduce only
+        </label>
+        {!reduceOnly && (
+          <label className="tp-check">
+            <input type="checkbox" checked={withExits} onChange={(event) => setWithExits(event.target.checked)} /> TP / SL
+          </label>
+        )}
+        {type === "limit" && (
+          <label className="tp-check">
+            <input type="checkbox" checked={postOnly} onChange={(event) => setPostOnly(event.target.checked)} /> Post only
+          </label>
+        )}
+      </div>
+      {withExits && !reduceOnly && (
+        <div className="tp-pair">
+          <label className="tp-input">
+            <span className="tp-input__label">TP</span>
+            <input inputMode="decimal" placeholder="price" value={takeProfit} onChange={(event) => setTakeProfit(event.target.value)} aria-label="Take profit price" />
+          </label>
+          <label className="tp-input">
+            <span className="tp-input__label">SL</span>
+            <input inputMode="decimal" placeholder="price" value={stopLoss} onChange={(event) => setStopLoss(event.target.value)} aria-label="Stop loss price" />
+          </label>
+        </div>
+      )}
+
       {review ? (
-        <div className="term-trade__review" role="alertdialog" aria-label="Confirm order">
+        <div className="tp-review" role="alertdialog" aria-label="Confirm order">
           <p>{review.summary}</p>
-          <p className="term-faint">Real money on your Lighter account. Fees and fills are Lighter&apos;s.</p>
-          <div className="term-trade__actions">
-            <button type="button" className={`button ${side === "buy" ? "term-trade__go-buy" : "term-trade__go-sell"}`} disabled={busy} onClick={send}>
-              Confirm and send
+          <p className="tp-note">Real money on your Lighter account. Fees and fills are Lighter&apos;s.</p>
+          <div className="tp-review__actions">
+            <button type="button" className={`tp-action tp-action--${sideWord}`} disabled={busy} onClick={send}>
+              Confirm {sideWord}
             </button>
-            <button type="button" className="button button--ghost" disabled={busy} onClick={() => setReview(null)}>
+            <button type="button" className="tp-action tp-action--ghost" disabled={busy} onClick={() => setReview(null)}>
               Edit
             </button>
           </div>
         </div>
       ) : (
-        <button type="button" className={`button ${side === "buy" ? "term-trade__go-buy" : "term-trade__go-sell"}`} disabled={busy || !size} onClick={prepare}>
-          Review {side === "buy" ? "buy" : "sell"}
+        <button type="button" className={`tp-action tp-action--${sideWord}`} disabled={busy || !sizeUsd} onClick={prepare}>
+          Review {sideWord} {market.symbol.replace("-PERP", "")}
         </button>
       )}
       {status && <p className={statusClass(status)}>{status.text}</p>}
-    </div>
-  );
-}
 
-function AccountPanel({ session, market, lastPrice, refreshKey }: { session: LighterSession; market: TerminalMarket; lastPrice: number | null; refreshKey: number }) {
-  const [account, setAccount] = useState<LighterAccount | null>(null);
-  const [orders, setOrders] = useState<OpenOrder[]>([]);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    let stopped = false;
-    const load = async () => {
-      if (document.hidden) return;
-      try {
-        const [nextAccount, nextOrders] = await Promise.all([readAccount(session.accountIndex), readOpenOrders(session, market.lighterMarketId).catch(() => null)]);
-        if (stopped) return;
-        setAccount(nextAccount);
-        if (nextOrders) setOrders(nextOrders);
-        setProblem(null);
-      } catch (cause) {
-        if (!stopped) setProblem(errorText(cause, "Could not read your Lighter account."));
-      }
-    };
-    void load();
-    const timer = window.setInterval(load, 10_000);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-    };
-  }, [session, market.lighterMarketId, refreshKey, tick]);
-
-  const act = async (work: () => Promise<void>) => {
-    if (!window.confirm("Send this to Lighter now? Real money.")) return;
-    try {
-      await work();
-      setTimeout(() => setTick((value) => value + 1), 1500);
-    } catch (cause) {
-      setProblem(errorText(cause, "Lighter did not take it."));
-    }
-  };
-
-  const close = (size: number, marketId: number) =>
-    act(async () => {
-      const rules = await readMarket(marketId);
-      if (!rules) throw new Error("Lighter did not return this market.");
-      const plan = planClose(size, rules, marketId === market.lighterMarketId && lastPrice ? lastPrice : rules.lastPrice);
-      if (!plan.ok) throw new Error(plan.reason);
-      await placeOrders(session, plan.orders);
-    });
-
-  const symbolOf = (marketId: number, fallback: string) => TERMINAL_MARKETS.find((entry) => entry.lighterMarketId === marketId)?.symbol ?? fallback;
-  return (
-    <div className="term-trade__account">
-      <div className="term-trade__balance">
-        <span>
-          Account {session.accountIndex} <span className="term-faint">· key slot {session.apiKeyIndex}</span>
-        </span>
-        <b>{account ? usd(account.totalValue) : "…"}</b>
-        <span className="term-faint">{account ? `${usd(account.available)} available` : ""}</span>
+      <div className="tp-summary">
+        <Row label="Order value">{sizeUsd ? usd(sizeUsd) : "–"}</Row>
+        <Row label="Margin required">{sizeUsd ? usd(sizeUsd / leverage) : "–"}</Row>
+        <Row label={type === "market" ? "Est. price" : "Limit price"}>{price ? `$${formatPrice(price, market.priceDecimals)}` : "–"}</Row>
+        {type === "market" && <Row label="Max slippage">{MARKET_SLIPPAGE_BPS / 100}%</Row>}
+        <Row label="Max per order">{usd(MAX_ORDER_USD)}</Row>
       </div>
-      <div className="term-panel__title">Positions</div>
-      {account?.positions.length ? (
-        <ul className="term-trade__list">
-          {account.positions.map((position) => (
-            <li key={position.marketId}>
-              <span>
-                <b>{symbolOf(position.marketId, position.symbol)}</b> {position.size > 0 ? "Long" : "Short"} {Math.abs(position.size)}
-              </span>
-              <span className="term-faint">entry {position.avgEntryPrice}</span>
-              <span className={position.unrealizedPnl >= 0 ? "gain" : "loss"}>{usd(position.unrealizedPnl)}</span>
-              <button type="button" className="button button--ghost" onClick={() => close(position.size, position.marketId)}>
-                Close
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="term-empty">{account ? "No open positions." : "Reading your account…"}</p>
-      )}
-      <div className="term-panel__title">Open orders on {market.symbol}</div>
-      {orders.length ? (
-        <ul className="term-trade__list">
-          {orders.map((order) => (
-            <li key={order.orderIndex}>
-              <span>
-                <b>{order.kind}</b> {order.side} {order.remainingBase || ""}
-              </span>
-              <span className="term-faint">{order.triggerPrice ? `trigger ${order.triggerPrice}` : `at ${order.price}`}</span>
-              <span>{order.reduceOnly ? "reduce only" : ""}</span>
-              <button type="button" className="button button--ghost" onClick={() => act(() => cancelOrder(session, order.marketId, order.orderIndex))}>
-                Cancel
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="term-empty">No open orders.</p>
-      )}
-      {problem && <p className="term-trade__error">{problem}</p>}
     </div>
   );
 }
 
-/** Deposit and Withdraw, folded away until asked for. */
-function Funds({ session, loginMethod, onChange }: { session: LighterSession; loginMethod: LoginMethod; onChange: () => void }) {
-  const [open, setOpen] = useState<"deposit" | "withdraw" | null>(null);
-  const [available, setAvailable] = useState<number | null>(null);
-  useEffect(() => {
-    if (open !== "withdraw") return;
-    let stopped = false;
-    readAccount(session.accountIndex)
-      .then((account) => {
-        if (!stopped) setAvailable(account?.available ?? null);
-      })
-      .catch(() => undefined);
-    return () => {
-      stopped = true;
-    };
-  }, [open, session.accountIndex]);
-  const toggle = (which: "deposit" | "withdraw") => setOpen((current) => (current === which ? null : which));
-  return (
-    <div className="term-trade__funds-box">
-      <div className="term-trade__seg term-trade__seg--small" role="group" aria-label="Funds">
-        <button type="button" aria-pressed={open === "deposit"} onClick={() => toggle("deposit")}>
-          Deposit
-        </button>
-        <button type="button" aria-pressed={open === "withdraw"} onClick={() => toggle("withdraw")}>
-          Withdraw
-        </button>
-      </div>
-      {open === "deposit" && <Deposit address={session.address} loginMethod={loginMethod} first={false} onDone={onChange} />}
-      {open === "withdraw" && <Withdraw session={session} available={available} onDone={onChange} />}
-    </div>
-  );
-}
+// ---------- Order panel (right column) ----------
 
-/** The "Trade on your Lighter account" card: log in to Zolva, deposit, enable once, trade. */
-export function TerminalTrade({ market, lastPrice, blocked, loginMethod }: { market: TerminalMarket; lastPrice: number | null; blocked: boolean; loginMethod: LoginMethod }) {
-  const { address, openLogin } = useAuth();
-  const session = useSession(address);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const refresh = useCallback(() => setTimeout(() => setRefreshKey((value) => value + 1), 1500), []);
+/** The right column: log in, fund, enable once, then the order form and the account. */
+export function TradePanel({ market, lastPrice, blocked, loginMethod }: { market: TerminalMarket; lastPrice: number | null; blocked: boolean; loginMethod: LoginMethod }) {
+  const { openLogin } = useAuth();
+  const { address, session } = useTradeSession();
+  const { account } = useLighterAccount(session);
+  const [funds, setFunds] = useState<"deposit" | "withdraw" | null>(null);
 
   let body;
-  if (blocked) body = <p className="term-muted">Trading on Lighter is not available in your country. The chart, the agents and paper trading stay open.</p>;
+  if (blocked) body = <p className="tp-note">Trading on Lighter is not available in your country. The chart, the agents and paper trading stay open.</p>;
   else if (!address)
     body = (
-      <div className="term-trade__connect">
-        <p>Log in to Zolva to trade {market.symbol} with real money on your own Lighter account. Email or Google gives you a wallet; no extension needed.</p>
-        <button type="button" className="button button--primary term-cta__button" onClick={() => openLogin(undefined, { source: "terminal_trade" })}>
+      <div className="tp-stack">
+        <h3 className="tp-heading">Trade {market.symbol}</h3>
+        <p className="tp-note">Real money on your own Lighter account. Log in with email or Google: Zolva gives you a wallet, no extension needed.</p>
+        <button type="button" className="tp-action" onClick={() => openLogin(undefined, { source: "terminal_trade" })}>
           Log in to trade
         </button>
       </div>
     );
   else if (!session) body = <Setup address={address} loginMethod={loginMethod} />;
-  else
-    body = (
-      <>
-        <OrderForm session={session} market={market} lastPrice={lastPrice} onSent={refresh} />
-        <AccountPanel session={session} market={market} lastPrice={lastPrice} refreshKey={refreshKey} />
-        <Funds session={session} loginMethod={loginMethod} onChange={refresh} />
-        <p className="term-disclaimer">
-          Real money on Lighter. Orders up to ${MAX_ORDER_USD.toLocaleString("en-US")} each from the terminal for now. Disconnect forgets the key here; remove it from your account in
-          Lighter&apos;s app (key slot {session.apiKeyIndex}).
-        </p>
-      </>
-    );
+  else body = <OrderForm session={session} market={market} lastPrice={lastPrice} available={account?.available ?? null} />;
 
   return (
-    <section className="term-panel term-trade" aria-labelledby="term-trade-title">
-      <div className="term-trade__head">
-        <h2 className="term-cta__title" id="term-trade-title">
-          Trade on your Lighter account
-        </h2>
-        {session && (
-          <button
-            type="button"
-            className="term-trade__link"
-            onClick={() => {
-              forgetSession(session.address);
-              notifySession();
-            }}
-            title="Forget the key in this browser. Remove it from the account in Lighter's app."
-          >
-            Disconnect
-          </button>
-        )}
-      </div>
-      {body}
+    <section className="tp" aria-label={`Trade ${market.symbol}`}>
+      <div className="tp-body">{body}</div>
+      {session && (
+        <div className="tp-account">
+          <div className="tp-account__head">
+            <span>Lighter account {session.accountIndex}</span>
+            <button
+              type="button"
+              className="tp-link"
+              onClick={() => {
+                forgetSession(session.address);
+                notifySession();
+              }}
+              title={`Forget the key in this browser. Remove it from the account in Lighter's app (key slot ${session.apiKeyIndex}).`}
+            >
+              Disconnect
+            </button>
+          </div>
+          <Row label="Account value">{account ? usd(account.totalValue) : "…"}</Row>
+          <Row label="Available">{account ? usd(account.available) : "…"}</Row>
+          <div className="tp-funds">
+            <button type="button" aria-pressed={funds === "deposit"} onClick={() => setFunds((current) => (current === "deposit" ? null : "deposit"))}>
+              Deposit
+            </button>
+            <button type="button" aria-pressed={funds === "withdraw"} onClick={() => setFunds((current) => (current === "withdraw" ? null : "withdraw"))}>
+              Withdraw
+            </button>
+          </div>
+          {funds === "deposit" && <Deposit address={session.address} loginMethod={loginMethod} first={false} onDone={() => refreshAccount(5000)} />}
+          {funds === "withdraw" && <Withdraw session={session} available={account?.available ?? null} onDone={() => refreshAccount()} />}
+        </div>
+      )}
     </section>
   );
+}
+
+// ---------- Tabs under the chart ----------
+
+function TabNote({ address }: { address: string | null }) {
+  return <p className="term-empty">{address ? "Enable trading in the panel on the right to see your Lighter positions and orders here." : "Log in to see your Lighter positions and orders."}</p>;
+}
+
+/** Positions on every market of the account, with Close (a reduce-only market order). */
+export function PositionsTab({ market, prices }: { market: TerminalMarket; prices: Record<number, number> }) {
+  const { address, session } = useTradeSession();
+  const { account, error } = useLighterAccount(session);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!session) return <TabNote address={address} />;
+
+  const close = async (size: number, marketId: number) => {
+    if (!window.confirm(`Close your ${symbolOf(marketId, "")} position at market? Real money.`)) return;
+    setProblem(null);
+    try {
+      const rules = await readMarket(marketId);
+      if (!rules) throw new Error("Lighter did not return this market.");
+      const plan = planClose(size, rules, prices[marketId] ?? rules.lastPrice);
+      if (!plan.ok) throw new Error(plan.reason);
+      await placeOrders(session, plan.orders);
+      refreshAccount();
+    } catch (cause) {
+      setProblem(errorText(cause, "Lighter did not take it."));
+    }
+  };
+
+  if (!account) return <p className={`term-empty${error ? "" : " term-loading"}`}>{error ?? "Reading your account…"}</p>;
+  return (
+    <>
+      {account.positions.length ? (
+        <table className="term-table">
+          <thead>
+            <tr>
+              <th>Market</th>
+              <th>Side</th>
+              <th>Size</th>
+              <th>Entry</th>
+              <th>Mark</th>
+              <th>PnL</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {account.positions.map((position) => {
+              const decimals = TERMINAL_MARKETS.find((item) => item.lighterMarketId === position.marketId)?.priceDecimals ?? 2;
+              const mark = prices[position.marketId];
+              return (
+                <tr key={position.marketId} className={position.marketId === market.lighterMarketId ? "is-current" : undefined}>
+                  <td>
+                    <b>{symbolOf(position.marketId, position.symbol)}</b>
+                  </td>
+                  <td className={position.size > 0 ? "gain" : "loss"}>{position.size > 0 ? "Long" : "Short"}</td>
+                  <td>{Math.abs(position.size)}</td>
+                  <td>{formatPrice(position.avgEntryPrice, decimals)}</td>
+                  <td>{mark ? formatPrice(mark, decimals) : "–"}</td>
+                  <td className={position.unrealizedPnl >= 0 ? "gain" : "loss"}>{usd(position.unrealizedPnl)}</td>
+                  <td>
+                    <button type="button" className="tp-link" onClick={() => close(position.size, position.marketId)}>
+                      Close
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p className="term-empty">No open positions.</p>
+      )}
+      {(problem ?? error) && <p className="tp-msg tp-msg--error term-table__msg">{problem ?? error}</p>}
+    </>
+  );
+}
+
+/** Open orders on this market (Lighter needs an auth token per read), with Cancel. */
+export function OrdersTab({ market }: { market: TerminalMarket }) {
+  const { address, session } = useTradeSession();
+  const [orders, setOrders] = useState<{ key: string; list: OpenOrder[] } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const key = session ? `${session.accountIndex}:${market.lighterMarketId}` : "";
+
+  useEffect(() => {
+    if (!session) return;
+    let stopped = false;
+    const load = async () => {
+      if (document.hidden) return;
+      try {
+        const list = await readOpenOrders(session, market.lighterMarketId);
+        if (!stopped) setOrders({ key: `${session.accountIndex}:${market.lighterMarketId}`, list });
+      } catch (cause) {
+        if (!stopped) setProblem(errorText(cause, "Could not read your open orders."));
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 15_000);
+    const onChange = () => window.setTimeout(load, 1500);
+    window.addEventListener(ORDERS_CHANGED, onChange);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener(ORDERS_CHANGED, onChange);
+    };
+  }, [session, market.lighterMarketId]);
+
+  if (!session) return <TabNote address={address} />;
+
+  const cancel = async (order: OpenOrder) => {
+    if (!window.confirm("Cancel this order on Lighter?")) return;
+    setProblem(null);
+    try {
+      await cancelOrder(session, order.marketId, order.orderIndex);
+      window.dispatchEvent(new Event(ORDERS_CHANGED));
+    } catch (cause) {
+      setProblem(errorText(cause, "Lighter did not take it."));
+    }
+  };
+
+  const list = orders && orders.key === key ? orders.list : null;
+  if (list === null) return <p className="term-empty term-loading">Reading your open orders…</p>;
+  return (
+    <>
+      {list.length ? (
+        <table className="term-table">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Side</th>
+              <th>Size</th>
+              <th>Price</th>
+              <th>Trigger</th>
+              <th>Reduce only</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((order) => (
+              <tr key={order.orderIndex}>
+                <td>{order.kind}</td>
+                <td className={order.side === "buy" ? "gain" : "loss"}>{order.side === "buy" ? "Buy" : "Sell"}</td>
+                <td>{order.remainingBase || "–"}</td>
+                <td>{order.price ? formatPrice(order.price, market.priceDecimals) : "–"}</td>
+                <td>{order.triggerPrice ? formatPrice(order.triggerPrice, market.priceDecimals) : "–"}</td>
+                <td>{order.reduceOnly ? "Yes" : "No"}</td>
+                <td>
+                  <button type="button" className="tp-link" onClick={() => cancel(order)}>
+                    Cancel
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="term-empty">No open orders on {market.symbol}.</p>
+      )}
+      {problem && <p className="tp-msg tp-msg--error term-table__msg">{problem}</p>}
+    </>
+  );
+}
+
+/** How many positions the account holds, for the tab label (null before the key or the first read). */
+export function usePositionCount(): number | null {
+  const { session } = useTradeSession();
+  const { account } = useLighterAccount(session);
+  return account ? account.positions.length : null;
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { TerminalChart } from "@/components/app/TerminalChart";
-import { TerminalTrade, type LoginMethod } from "@/components/app/TerminalTrade";
+import { OrdersTab, PositionsTab, TradePanel, usePositionCount, type LoginMethod } from "@/components/app/TerminalTrade";
 import { LighterBadge } from "@/components/ui/LighterBadge";
 import { TrackedLink } from "@/components/ui/TrackedLink";
 import { percent, points } from "@/lib/format";
@@ -218,62 +218,194 @@ function ZolvaSays({ market, panel, price, loading }: { market: TerminalMarket; 
   );
 }
 
-type Tab = "decisions" | "trades";
+type Tab = "positions" | "orders" | "decisions" | "trades" | "agents";
 
-function ActivityTabs({ panel, loading }: { panel: TerminalPanel | null; loading: boolean }) {
-  const [tab, setTab] = useState<Tab>("decisions");
+/** Agent decisions on this market in the newest hour. */
+function DecisionsFeed({ panel, loading }: { panel: TerminalPanel | null; loading: boolean }) {
   const decisions = panel?.market.decisions ?? [];
-  const trades = (panel?.market.trades ?? []).slice(0, 30);
+  if (loading) return <p className="term-empty term-loading" aria-busy="true">Loading agent activity…</p>;
+  if (!decisions.length) return <p className="term-empty">No published agent decided on this market in the last hour.</p>;
   return (
-    <section className="term-panel term-activity" aria-label="Agent activity">
-      <div className="term-tabs" role="tablist">
-        <button className="term-tab" role="tab" type="button" aria-selected={tab === "decisions"} onClick={() => setTab("decisions")}>
-          Agent decisions
-        </button>
-        <button className="term-tab" role="tab" type="button" aria-selected={tab === "trades"} onClick={() => setTab("trades")}>
-          Recent trades
-        </button>
-      </div>
-      {loading ? (
-        <p className="term-empty term-loading" aria-busy="true">Loading agent activity…</p>
-      ) : tab === "decisions" ? (
-        decisions.length ? (
-          <ul className="term-feed">
-            {decisions.map((decision) => (
-              <li key={`${decision.agentId}-${decision.ts}`}>
-                <time>{hourLabel(decision.ts)}</time>
-                <Link className="term-feed__who" href={`/agents/${decision.agentId}`}>
-                  {decision.agentName}
-                </Link>
-                <DecisionChip decision={decision} />
-                <span className="term-feed__why">{decision.reasoning}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="term-empty">No published agent decided on this market in the last hour.</p>
-        )
-      ) : trades.length ? (
-        <ul className="term-feed">
-          {trades.map((trade) => (
-            <li key={`${trade.agentId}-${trade.ts}-${trade.side}`}>
-              <time>{dayHourLabel(trade.ts + 3600)}</time>
-              <Link className="term-feed__who" href={`/agents/${trade.agentId}`}>
-                {trade.agentName}
-              </Link>
-              <TradeChip trade={trade} />
-              <span className="term-feed__why">{trade.reasoning || "No reason stored for this trade."}</span>
-            </li>
+    <ul className="term-feed">
+      {decisions.map((decision) => (
+        <li key={`${decision.agentId}-${decision.ts}`}>
+          <time>{hourLabel(decision.ts)}</time>
+          <Link className="term-feed__who" href={`/agents/${decision.agentId}`}>
+            {decision.agentName}
+          </Link>
+          <DecisionChip decision={decision} />
+          <span className="term-feed__why">{decision.reasoning}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Agent trades on this market in the trade window (the chart's markers). */
+function TradesFeed({ panel, loading }: { panel: TerminalPanel | null; loading: boolean }) {
+  const trades = (panel?.market.trades ?? []).slice(0, 30);
+  if (loading) return <p className="term-empty term-loading" aria-busy="true">Loading agent activity…</p>;
+  if (!trades.length) return <p className="term-empty">No agent traded this market in the last {windowLabel(panel?.tradeHours ?? 48)}.</p>;
+  return (
+    <ul className="term-feed">
+      {trades.map((trade) => (
+        <li key={`${trade.agentId}-${trade.ts}-${trade.side}`}>
+          <time>{dayHourLabel(trade.ts + 3600)}</time>
+          <Link className="term-feed__who" href={`/agents/${trade.agentId}`}>
+            {trade.agentName}
+          </Link>
+          <TradeChip trade={trade} />
+          <span className="term-feed__why">{trade.reasoning || "No reason stored for this trade."}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Zolva's published agents on this market, with their proof and Copy to Studio. */
+function AgentsList({ market, panel, loading }: { market: TerminalMarket; panel: TerminalPanel | null; loading: boolean }) {
+  const agents = panel?.market.agents ?? [];
+  if (loading) return <p className="term-empty term-loading" aria-busy="true">Loading Zolva&apos;s agents on {market.symbol}…</p>;
+  return (
+    <>
+      {agents.length ? (
+        <ul className="term-agents__list">
+          {agents.map((agent) => (
+            <AgentRow key={agent.id} agent={agent} symbol={market.symbol} />
           ))}
         </ul>
       ) : (
-        <p className="term-empty">No agent traded this market in the last {windowLabel(panel?.tradeHours ?? 48)}.</p>
+        <p className="term-empty">No published agent trades {market.symbol} yet.</p>
       )}
+      <div className="term-agents__foot">
+        <span>Whole-agent return and worst drop since launch, against holding the same markets. Paper trading, virtual money.</span>
+        <TrackedLink className="tp-link" href={volTrendStudioHref(market.symbol)} event="first_agent_cta" detail={`terminal_make ${market.symbol}`}>
+          Make the Vol Trend rule your own agent
+        </TrackedLink>
+      </div>
+    </>
+  );
+}
+
+/** Your Lighter positions and orders, then what Zolva's agents do on this market. */
+function BottomTabs({ market, panel, loading, prices }: { market: TerminalMarket; panel: TerminalPanel | null; loading: boolean; prices: Record<number, number> }) {
+  const positions = usePositionCount();
+  const [chosen, setChosen] = useState<Tab | null>(null);
+  // Until the visitor picks a tab: their positions when they have any, otherwise what the agents decided.
+  const tab: Tab = chosen ?? (positions ? "positions" : "decisions");
+  const agents = panel?.market.agents.length ?? 0;
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "positions", label: positions ? `Positions (${positions})` : "Positions" },
+    { id: "orders", label: "Open orders" },
+    { id: "decisions", label: "Agent decisions" },
+    { id: "trades", label: "Agent trades" },
+    { id: "agents", label: agents ? `Zolva agents (${agents})` : "Zolva agents" },
+  ];
+  return (
+    <section className="term-bottom" aria-label="Positions, orders and agent activity">
+      <div className="term-tabs" role="tablist">
+        {tabs.map((entry) => (
+          <button key={entry.id} className="term-tab" role="tab" type="button" aria-selected={tab === entry.id} onClick={() => setChosen(entry.id)}>
+            {entry.label}
+          </button>
+        ))}
+      </div>
+      <div className="term-bottom__body" role="tabpanel">
+        {tab === "positions" && <PositionsTab market={market} prices={prices} />}
+        {tab === "orders" && <OrdersTab market={market} />}
+        {tab === "decisions" && <DecisionsFeed panel={panel} loading={loading} />}
+        {tab === "trades" && <TradesFeed panel={panel} loading={loading} />}
+        {tab === "agents" && <AgentsList market={market} panel={panel} loading={loading} />}
+      </div>
     </section>
   );
 }
 
-/** Zolva Terminal v0: read-only. No orders, no real money; manual orders on the user's own Lighter account are v1. */
+/** The market picker: the symbol as a button, the six markets with price, 24h and the Vol Trend side in a menu. */
+function MarketPicker({ market, stats, overview }: { market: TerminalMarket; stats: Record<number, LiveStats>; overview: Map<string, { held: "long" | "short" | "cash" }> }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !(event.target as Element).closest(".term-picker")) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  return (
+    <div className="term-picker">
+      <button type="button" className="term-picker__button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <h1 className="term-picker__symbol">{market.symbol}</h1>
+        <i className="ph ph-caret-down" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="term-picker__menu" role="menu">
+          <div className="term-picker__head">
+            <span>Market</span>
+            <span>Price</span>
+            <span>24h</span>
+            <span>Vol Trend</span>
+          </div>
+          {TERMINAL_MARKETS.map((entry) => {
+            const row = stats[entry.lighterMarketId];
+            const held = overview.get(entry.symbol)?.held;
+            return (
+              <Link key={entry.symbol} role="menuitem" className="term-picker__row" href={`/trade/${entry.symbol}`} aria-current={entry.symbol === market.symbol ? "page" : undefined} onClick={() => setOpen(false)}>
+                <span>
+                  <b>{entry.symbol}</b> <span className="term-faint">{entry.name}</span>
+                </span>
+                <span>{row ? `$${formatPrice(row.price, entry.priceDecimals)}` : "…"}</span>
+                <span className={row ? toneOf(row.change24h) : ""}>{row ? signedPct(row.change24h) : ""}</span>
+                <span>{held ? <SideChip side={held} label={held === "cash" ? "Flat" : undefined} /> : null}</span>
+              </Link>
+            );
+          })}
+          <p className="term-picker__note">Vol Trend: what Zolva&apos;s rule holds this hour. Prices live from Lighter.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One line of what Zolva's rule says on this market; the full reasoning opens under it. */
+function SaysStrip({ market, panel, price, loading }: { market: TerminalMarket; panel: TerminalPanel | null; price: number | null; loading: boolean }) {
+  const [open, setOpen] = useState(false);
+  const signal = panel?.market.signal ?? null;
+  return (
+    <section className={`term-strip${signal ? ` term-strip--${signal.tone}` : ""}`} aria-label="Zolva says">
+      <div className="term-strip__line">
+        <span className="term-live-dot" aria-hidden="true" />
+        <span className="term-strip__who">Zolva says</span>
+        {loading ? (
+          <span className="term-muted term-loading">Reading this hour&apos;s Vol Trend regime…</span>
+        ) : signal ? (
+          <>
+            <b className="term-strip__regime">Vol Trend · {signal.regime}</b>
+            <span className="term-strip__why">{signal.reasoning}</span>
+          </>
+        ) : (
+          <span className="term-muted">The Vol Trend signal is not available right now.</span>
+        )}
+        {signal && (
+          <button type="button" className="tp-link term-strip__more" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            {open ? "Less" : "Why"}
+          </button>
+        )}
+      </div>
+      {open && <ZolvaSays market={market} panel={panel} price={price} loading={loading} />}
+    </section>
+  );
+}
+
+/**
+ * Zolva Terminal: a perps exchange layout (market bar, chart, tabs under it, order panel on the right) on the user's
+ * own Lighter account, with Zolva's agents on top: their trades on the chart, the Vol Trend regime in one line, and
+ * their decisions and proof in the tabs.
+ */
 export function Terminal({
   market,
   panel: initialPanel,
@@ -296,131 +428,76 @@ export function Terminal({
   const current = useLiveStats([market], 5_000)[market.lighterMarketId] ?? null;
   const all = useLiveStats(TERMINAL_MARKETS, 30_000);
   const signal = panel?.market.signal ?? null;
-  const agents = panel?.market.agents ?? [];
   const overview = new Map((panel?.overview ?? []).map((row) => [row.symbol, row]));
   const live = current ?? all[market.lighterMarketId] ?? null;
+  const stats = live ? { ...all, [market.lighterMarketId]: live } : all;
+  const prices = Object.fromEntries(Object.entries(stats).map(([id, row]) => [id, row.price])) as Record<number, number>;
 
   return (
     <div className="term">
-      <nav className="term-panel term-markets" aria-label="Perps markets">
-        <div className="term-panel__title">Perps · Vol Trend now</div>
-        <ul className="term-markets__list">
-          {TERMINAL_MARKETS.map((entry) => {
-            const stats = entry.symbol === market.symbol ? live : all[entry.lighterMarketId];
-            const row = overview.get(entry.symbol);
-            return (
-              <li key={entry.symbol}>
-                <Link className="term-market" href={`/trade/${entry.symbol}`} aria-current={entry.symbol === market.symbol ? "page" : undefined}>
-                  <span className="term-market__symbol">{entry.symbol}</span>
-                  <span className="term-market__price">{stats ? `$${formatPrice(stats.price, entry.priceDecimals)}` : "…"}</span>
-                  <span>{row ? <SideChip side={row.held} label={row.held === "cash" ? "Flat" : undefined} /> : null}</span>
-                  <span className={`term-market__change ${stats ? toneOf(stats.change24h) : ""}`}>{stats ? signedPct(stats.change24h) : ""}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="term-markets__note">Chip: what the Vol Trend rule holds this hour. Prices live from Lighter.</p>
-      </nav>
-
-      <div className="term-center">
-        <header className="term-panel term-head">
+      <header className="term-bar">
+        <MarketPicker market={market} stats={stats} overview={overview} />
+        <div className="term-bar__price">
+          <b className={live ? toneOf(live.change24h) : ""}>{live ? formatPrice(live.price, market.priceDecimals) : "…"}</b>
+          <span className="term-faint">{market.name} · Lighter</span>
+        </div>
+        <dl className="term-bar__stats">
           <div>
-            <h1 className="term-head__name">
-              <strong>{market.symbol}</strong> {market.name} · Lighter
-            </h1>
-            <div className="term-head__price">{live ? `$${formatPrice(live.price, market.priceDecimals)}` : "…"}</div>
+            <dt>24h change</dt>
+            <dd className={live ? toneOf(live.change24h) : ""}>{live ? signedPct(live.change24h) : "–"}</dd>
           </div>
-          <dl className="term-stats">
-            <div>
-              <dt>24h</dt>
-              <dd className={live ? toneOf(live.change24h) : ""}>{live ? signedPct(live.change24h) : "–"}</dd>
-            </div>
-            <div>
-              <dt>24h range</dt>
-              <dd>{live ? `${formatPrice(live.low24h, market.priceDecimals)} – ${formatPrice(live.high24h, market.priceDecimals)}` : "–"}</dd>
-            </div>
-            <div>
-              <dt>24h volume</dt>
-              <dd>{live ? compactUsd(live.volume24h) : "–"}</dd>
-            </div>
-            <div>
-              <dt>Open interest</dt>
-              <dd>{live ? compactUsd(live.openInterestUsd) : "–"}</dd>
-            </div>
-            <div>
-              <dt>Funding (7d avg)</dt>
-              <dd>{signal?.fundingAnnualPct != null ? `${signedPct(signal.fundingAnnualPct, 1)} / yr` : "–"}</dd>
-            </div>
-            <div>
-              <dt>Zolva agents</dt>
-              <dd>{agents.length} trading</dd>
-            </div>
-          </dl>
-        </header>
-
-        <section className="term-panel term-chart-panel" aria-label="Chart">
-          <div className="term-toolbar" role="toolbar" aria-label="Timeframe">
-            {TIMEFRAMES.map((entry) => (
-              <button key={entry.id} className="term-tf" type="button" aria-pressed={timeframe === entry.id} onClick={() => setTimeframe(entry.id)}>
-                {entry.id}
-              </button>
-            ))}
-            <label className="term-toggle">
-              <input type="checkbox" role="switch" checked={showTrades} onChange={(event) => setShowTrades(event.target.checked)} />
-              <span>Show agent trades</span>
-            </label>
+          <div>
+            <dt>24h range</dt>
+            <dd>{live ? `${formatPrice(live.low24h, market.priceDecimals)} – ${formatPrice(live.high24h, market.priceDecimals)}` : "–"}</dd>
           </div>
-          <TerminalChart market={market} timeframe={timeframe} live={live} trades={panel?.market.trades ?? []} showTrades={showTrades} />
-          <p className="term-chart-legend">
-            Markers: L long · S short · C cover · X close, from published Zolva agents over the last {windowLabel(panel?.tradeHours ?? 48)}. Hover a marker for the agent&apos;s reason.
-          </p>
-        </section>
-
-        <ActivityTabs panel={panel} loading={loading} />
-      </div>
-
-      <aside className="term-right" aria-label="Trade and Zolva says">
-        <TerminalTrade market={market} lastPrice={live?.price ?? null} blocked={tradingBlocked} loginMethod={loginMethod} />
-
-        <ZolvaSays market={market} panel={panel} price={live?.price ?? null} loading={loading} />
-
-        <section className="term-panel term-agents">
-          <div className="term-panel__title">Agents on {market.symbol} · vs holding</div>
-          {loading ? (
-            <p className="term-muted term-loading" aria-busy="true">Loading Zolva&apos;s agents on {market.symbol}…</p>
-          ) : agents.length ? (
-            <ul className="term-agents__list">
-              {agents.map((agent) => (
-                <AgentRow key={agent.id} agent={agent} symbol={market.symbol} />
-              ))}
-            </ul>
-          ) : (
-            <p className="term-empty">No published agent trades {market.symbol} yet.</p>
-          )}
-          <p className="term-agents__note">Whole-agent return and worst drop since launch, against holding the same markets. Tap an agent for its proof.</p>
-        </section>
-
-        <section className="term-panel term-cta">
-          <h2 className="term-cta__title">Run this as your own agent</h2>
-          <p>
-            Start from the Vol Trend rule on {market.symbol} with virtual dollars and real prices. It decides every hour and explains each move.
-          </p>
-          <TrackedLink className="button button--primary term-cta__button" href={volTrendStudioHref(market.symbol)} event="first_agent_cta" detail={`terminal_make ${market.symbol}`}>
-            Make this an agent
-          </TrackedLink>
-          <p className="term-disclaimer">Paper trading with virtual money. Past results do not predict future results. Not investment advice.</p>
-          <div className="term-credit">
-            <LighterBadge height={22} />
-            <span className="term-faint">
-              Chart by{" "}
-              <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener noreferrer">
-                TradingView Lightweight Charts
-              </a>
-            </span>
+          <div>
+            <dt>24h volume</dt>
+            <dd>{live ? compactUsd(live.volume24h) : "–"}</dd>
           </div>
-        </section>
+          <div>
+            <dt>Open interest</dt>
+            <dd>{live ? compactUsd(live.openInterestUsd) : "–"}</dd>
+          </div>
+          <div>
+            <dt>Funding 7d</dt>
+            <dd>{signal?.fundingAnnualPct != null ? `${signedPct(signal.fundingAnnualPct, 1)} / yr` : "–"}</dd>
+          </div>
+        </dl>
+      </header>
+
+      <SaysStrip market={market} panel={panel} price={live?.price ?? null} loading={loading} />
+
+      <section className="term-chart-panel" aria-label="Chart">
+        <div className="term-toolbar" role="toolbar" aria-label="Timeframe">
+          {TIMEFRAMES.map((entry) => (
+            <button key={entry.id} className="term-tf" type="button" aria-pressed={timeframe === entry.id} onClick={() => setTimeframe(entry.id)}>
+              {entry.id}
+            </button>
+          ))}
+          <label className="term-toggle" title={`Markers: L long, S short, C cover, X close, from Zolva's published agents over the last ${windowLabel(panel?.tradeHours ?? 48)}. Hover one for the reason.`}>
+            <input type="checkbox" role="switch" checked={showTrades} onChange={(event) => setShowTrades(event.target.checked)} />
+            <span>Agent trades</span>
+          </label>
+        </div>
+        <TerminalChart market={market} timeframe={timeframe} live={live} trades={panel?.market.trades ?? []} showTrades={showTrades} />
+      </section>
+
+      <BottomTabs market={market} panel={panel} loading={loading} prices={prices} />
+
+      <aside className="term-side" aria-label={`Trade ${market.symbol}`}>
+        <TradePanel market={market} lastPrice={live?.price ?? null} blocked={tradingBlocked} loginMethod={loginMethod} />
       </aside>
+
+      <footer className="term-foot">
+        <LighterBadge height={18} />
+        <span>
+          Chart by{" "}
+          <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener noreferrer">
+            TradingView Lightweight Charts
+          </a>
+        </span>
+        <span>Zolva&apos;s agents trade virtual money. Past results do not predict future results. Not investment advice.</span>
+      </footer>
     </div>
   );
 }

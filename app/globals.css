@@ -13437,9 +13437,9 @@ td .leaderboard__pnl {
 .term-markets { order: 1; }
 .term-head { order: 2; }
 .term-chart-panel { order: 3; }
-.term-says { order: 4; }
-/* Same order as Zolva says, after it in the page: the signal first, then trading on it. */
+/* On phones: chart, then the order panel, then what Zolva says (same order value, DOM order decides). */
 .term-trade { order: 4; }
+.term-says { order: 4; }
 .term-agents { order: 5; }
 .term-cta { order: 6; }
 .term-activity { order: 7; }
@@ -14097,6 +14097,55 @@ td .leaderboard__pnl {
 
   .term-market { min-width: 0; }
   .term-chart { height: min(560px, calc(100vh - 330px)); min-height: 400px; }
+}
+
+/* The terminal's own shell (app/(trade)/layout.tsx): no sidebar, one slim bar, full width. */
+.is-trade {
+  min-height: 100vh;
+  background: var(--color-bg-subtle);
+}
+
+.trade-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-200);
+  height: 52px;
+  padding: 0 var(--space-200);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.trade-bar__product {
+  margin-left: 2px;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+.trade-bar__links {
+  display: flex;
+  gap: var(--space-150, 12px);
+  font-size: 13px;
+}
+
+.trade-bar__links a {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.trade-bar__links a:hover { color: var(--color-text); }
+
+.trade-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .trade-bar__links { display: none; }
 }
 
 /* Link from /markets to Zolva Terminal, under the crypto list. */

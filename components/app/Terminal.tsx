@@ -380,10 +380,10 @@ export function Terminal({
         <ActivityTabs panel={panel} loading={loading} />
       </div>
 
-      <aside className="term-right" aria-label="Zolva says">
-        <ZolvaSays market={market} panel={panel} price={live?.price ?? null} loading={loading} />
-
+      <aside className="term-right" aria-label="Trade and Zolva says">
         <TerminalTrade market={market} lastPrice={live?.price ?? null} blocked={tradingBlocked} loginMethod={loginMethod} />
+
+        <ZolvaSays market={market} panel={panel} price={live?.price ?? null} loading={loading} />
 
         <section className="term-panel term-agents">
           <div className="term-panel__title">Agents on {market.symbol} · vs holding</div>

@@ -26,7 +26,16 @@ const nextConfig: NextConfig = {
   // The agent builder was called the Forge until 2026-10-16. Old links keep
   // working, query string included (e.g. /forge?stock=NVDA).
   async redirects() {
-    return [{ source: "/forge", destination: "/studio", permanent: true }];
+    // trade.zolvaagent.app is the terminal's own address. It sends visitors to /trade on the main domain rather
+    // than serving the page itself, so the Zolva login (a host-only cookie) and Privy's allowed origin stay one.
+    // Temporary (307) so the address can later serve the terminal directly without browsers having cached this.
+    const tradeHost = [{ type: "host" as const, value: "trade.zolvaagent.app" }];
+    return [
+      { source: "/forge", destination: "/studio", permanent: true },
+      { source: "/", has: tradeHost, destination: "https://zolvaagent.app/trade", permanent: false },
+      { source: "/:market([A-Za-z]+-PERP|[A-Za-z]+-perp)", has: tradeHost, destination: "https://zolvaagent.app/trade/:market", permanent: false },
+      { source: "/:path*", has: tradeHost, destination: "https://zolvaagent.app/trade", permanent: false },
+    ];
   },
   async rewrites() {
     // ERC-8004 agentURI and endpoint-domain verification file (lib/erc8004.ts).

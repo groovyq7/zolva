@@ -29,7 +29,9 @@
   "preview_urls": false,
   "routes": [
     { "pattern": "zolvaagent.app", "custom_domain": true },
-    { "pattern": "www.zolvaagent.app", "custom_domain": true }
+    { "pattern": "www.zolvaagent.app", "custom_domain": true },
+    // Zolva Terminal's own address; next.config.ts redirects it to /trade.
+    { "pattern": "trade.zolvaagent.app", "custom_domain": true }
   ],
 
   // Worker logs in the Cloudflare dashboard, including cron runs.

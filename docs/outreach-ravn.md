@@ -49,3 +49,17 @@ Path:
 > 3. Later, the way back out: cash out to BTC or SOL through RAVN
 >
 > Live is by application for now, so we'd start small with 1 and build from there. Happy to chat. Does here work for you?
+
+### Reply v3 (owner: more human, split into several short messages). Use this one.
+Msg 1:
+> hey! thanks for reaching out, glad you liked the decision log 🙌
+Msg 2:
+> been checking what you ship. native BTC and SOL, public swap stats, an MCP with no key... and Robinhood Chain on top. really nice
+Msg 3:
+> and yeah you're right about the hops. right now our live setup just says "send USDG and some ETH for gas on Robinhood Chain" and that's where people get stuck
+Msg 4:
+> one idea: a "get USDG from any chain" button in that step that opens RAVN with our user's wallet already set as the destination
+Msg 5:
+> later maybe a small recipe on our docs too, an agent using your MCP to fund itself and ours to pick a strategy. and the way back out to BTC/SOL
+Msg 6:
+> live is by application for now so we'd start small with the button. happy to chat here!

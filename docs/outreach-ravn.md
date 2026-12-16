@@ -65,3 +65,20 @@ Msg 6:
 > live is by application for now so we'd start small with the button. happy to chat here!
 
 - 2026-12-16: the owner sent v3 (6 short messages). Waiting for their reply.
+
+## 2026-12-16 11:30: RAVN said "Sounds right up our alley! Let's chat on TG: @fatfreddy1"
+Docs check (docs.ravn.exchange/llms.txt), so we don't ask what's already answered:
+- Widget: an iframe at app.ravn.exchange/widget/v1, using the wallet **already connected on our page** through @ravnexchange/widget-connector. Our page only has the user's Privy wallet on Robinhood Chain, so the widget alone can't pull from their BTC or SOL wallet.
+- API: /quote takes a `destinationAddress` (set it on the quote). The fee is ours on top, shared 60/40 (docs/pricing). A key comes from their Telegram team. Webhooks and a sandbox exist.
+- **Not documented:** a link to app.ravn.exchange with the destination chain, token and recipient already filled in. That's the real question for the chat.
+- Fee: no fee on users' funding unless the owner decides otherwise.
+
+X reply (one message):
+> perfect, see you there 🤝
+
+TG opener (short messages, owner sends to @fatfreddy1):
+> hey Freddy! it's Zolva, from the X chat 👋
+> quick context: our live setup asks users for USDG + a bit of ETH for gas on Robinhood Chain, sent to their own Zolva wallet
+> we read your docs. the widget uses the wallet on our page, but ours only lives on Robinhood Chain, so for BTC/SOL people we'd rather open your app in a new tab
+> is there a way to link to app.ravn.exchange with Robinhood Chain, USDG and the recipient address already filled in? that'd be the whole v1 for us
+> and if ETH for gas can come in the same go, even better

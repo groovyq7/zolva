@@ -28,3 +28,24 @@
   - Not migrated: 2 holders, mcap about $2.6K, bonding about 0.05%, no trades in 24h.
   - It looks like a fan or copycat launch, not theirs.
 - Don't mention any token in the DM.
+
+## Owner: "RAVN should become our big partner, they're true builders" (2026-12-16)
+Agreed that they're real builders: live since October, public swap stats, MCP, API, SDK, Robinhood Chain support, and no token farming. Still small (414 followers) and in beta, so we grow it step by step. No "partnership" wording in DMs.
+
+Path:
+1. "Get USDG from any chain" link in the live funding step, prefilled with the user's wallet. Small, and proves the flow.
+2. A recipe page on our docs (like Oak's): one agent uses the RAVN MCP to land USDG on Robinhood Chain, then the Zolva MCP to backtest and pick an agent.
+3. The way out: cash out back to BTC or SOL through RAVN.
+4. Once real users have run it: a joint post with real numbers.
+
+### Reply v2 (warmer, with the path). Use this one.
+> Hey, thanks for reaching out, glad the decision log landed! We've been watching what you ship: native BTC and SOL, the swap stats in public, the MCP with no key. That's rare, and Robinhood Chain support makes it a really natural fit for us.
+>
+> You're right about the hops: today our live setup just says "send USDG and a little ETH for gas on Robinhood Chain", and that's where people get stuck.
+>
+> A few ideas we had, just sharing them:
+> 1. In our funding step, a "Get USDG from any chain" option that opens RAVN with Robinhood Chain and the user's Zolva wallet already set as the destination
+> 2. A short recipe page on our docs: an agent uses your MCP to land USDG on Robinhood Chain, then ours to backtest and pick a strategy
+> 3. Later, the way back out: cash out to BTC or SOL through RAVN
+>
+> Live is by application for now, so we'd start small with 1 and build from there. Happy to chat. Does here work for you?

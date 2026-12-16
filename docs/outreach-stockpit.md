@@ -40,3 +40,5 @@ Ideas:
 > 2. We add NVDA and TSLA perps as research agents on paper, using Lighter's own candles and funding, and share the numbers after two weeks, whatever they show. (Our November test on Lighter stock perps didn't clear our bar yet, so we'd be upfront that it's research.)
 >
 > What do you think? Happy to start with whichever fits you better.
+
+- 2026-12-16: the owner sent the "yes" reply with ideas 1 (token vs perp) and 2 (NVDA/TSLA research agents). Waiting for their pick.

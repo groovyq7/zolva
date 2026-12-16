@@ -20,3 +20,11 @@
 > RAVN fits that step well. One idea we had: in the funding step, a "Get USDG from any chain" option that opens RAVN with Robinhood Chain and the user's Zolva wallet already set as the destination. Live is by application for now, so we'd start small and see how people use it.
 >
 > Happy to chat. Does here work for you, or do you prefer somewhere else?
+
+## Token check (2026-12-16)
+- There's no official RAVN token as far as we can find. Their tweets and site never mention $RAVN or a contract address, and DexScreener has nothing official.
+- Rushr lists a "RAVN" on PONS, 0xe3d5b62ab19a5e627f862a5d7776c72ae5422c1e.
+  - It was created 2026-11-28 and links ravn.exchange and @ravnexchange, but anyone can set those links.
+  - Not migrated: 2 holders, mcap about $2.6K, bonding about 0.05%, no trades in 24h.
+  - It looks like a fan or copycat launch, not theirs.
+- Don't mention any token in the DM.

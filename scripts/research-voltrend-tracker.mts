@@ -7,7 +7,7 @@
  *      on the same cleaned closes and funding the runner loads (candle_closes + buildCloseSeries), from the
  *      agent's first run, and compares every trade (hour, side) and the latest equity with the database.
  *   2. Is the agent inside what the backtest promised (docs/perps-research.md, rounds 2 and 3, and the
- *      engine check on b660110)? Flags a worst drop above the backtest's or above the 30% pass limit, and a
+ *      engine check on dce3894)? Flags a worst drop above the backtest's or above the 30% pass limit, and a
  *      trade count far from the backtest's yearly pace.
  *
  *   ENGINE_ROOT=<checkout with the deployed engine> node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/research-voltrend-tracker.mts
@@ -58,7 +58,7 @@ type StoredParams = {
   venue?: string;
   leverage?: number | string;
   sizing?: { targetPct: number | string; hours: number | string };
-  /** Lab portfolio (engine AgentParams.portfolio, Development 7c4388c): equal sleeves at an account leverage. */
+  /** Lab portfolio (engine AgentParams.portfolio, Development 31c4ce2): equal sleeves at an account leverage. */
   portfolio?: { leverage: number | string; backtestDropPct?: number | string };
 };
 type Agent = { id: string; name: string; strategy: string; params: StoredParams; token_addresses: string[]; start_capital: number; created_at: string };

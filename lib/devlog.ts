@@ -43,7 +43,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Studio",
     title: "The strategy writer now runs through Orbio",
     body: "Turning plain words into rules now goes through Orbio, an AI gateway on Robinhood Chain paid in CREDIT, as a test next to OpenRouter. Same model (Claude Haiku 5.5), same rules check and the same price to you, paid from your AI credits as before. If Orbio is out of balance or busy, the call goes to OpenRouter once. Each call records which gateway answered, so we can compare cost and failures before moving anything else. The first live call cost $0.00056.",
-    sources: [commit("40b8a5e"), { label: "Studio", href: "/studio" }],
+    sources: [commit("76fa9d5"), { label: "Studio", href: "/studio" }],
   },
   {
     id: "2026-12-10-backtest-hold-fix",
@@ -51,7 +51,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "Fixed: the backtest API compared with 0% for holding",
     body: "Since 4 December the backtest in the Public API, the MCP server and the paid x402 call reported 0% for holding the same markets, so the edge over holding was wrong. A setting was passed in the wrong place. Fixed, with a test. The Studio, agent pages and leaderboard were not affected.",
-    sources: [commit("612b0a0"), { label: "Public API", href: "/docs/public-api" }],
+    sources: [commit("43e0d58"), { label: "Public API", href: "/docs/public-api" }],
   },
   {
     id: "2026-12-10-build-on-zolva",
@@ -59,7 +59,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "Build on Zolva: one page, an OpenAPI spec, and a recipe with Oak",
     body: "A new docs page, Build on Zolva, shows the three ways to use Zolva from another product, each with something to copy: MCP for AI agents, REST for apps, and pre-registering an agent's rules for on-chain proof. The whole API is now also an OpenAPI 3.1 file, built from the code that serves it, so client generators and API tools can read it. The first recipe pairs Zolva with Oak, an MCP wallet for Robinhood Chain: in one AI chat you read what Zolva's agents do on a stock, then quote the same token, by address, in your own Oak wallet, which signs only after your yes. Zolva never sees the wallet. The first pre-registration is in too: an RSI dip rule on NVDA and TSLA, recorded today and written on chain at the next hourly tick.",
-    sources: [commit("8e4ddd2"), { label: "Build on Zolva", href: "/docs/integrate" }, { label: "Zolva + Oak", href: "/docs/integrate/oak" }, { label: "OpenAPI", href: "https://zolvaagent.app/api/public/v1/openapi.json" }, { label: "First pre-registration", href: "https://zolvaagent.app/api/public/v1/preregistrations/10bdf3c7-c48d-4972-bb83-ae2f7532c2a3" }],
+    sources: [commit("975b8fa"), { label: "Build on Zolva", href: "/docs/integrate" }, { label: "Zolva + Oak", href: "/docs/integrate/oak" }, { label: "OpenAPI", href: "https://zolvaagent.app/api/public/v1/openapi.json" }, { label: "First pre-registration", href: "https://zolvaagent.app/api/public/v1/preregistrations/10bdf3c7-c48d-4972-bb83-ae2f7532c2a3" }],
   },
   {
     id: "2026-12-10-price-check",
@@ -67,7 +67,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "Check our prices against the chain yourself",
     body: "Replaying an agent proved the engine makes the recorded trades from the recorded closes. Now you can check the closes too. Each hourly close is the pool price at the last block before the hour ends, and we now store that block for every hour (back to 14 October). npm run verify:local -- <agent-id> --prices checks that each block really is the last one before its hour ended, reads every Swap of the agent's pools from a public Robinhood Chain RPC and rebuilds the close. On a 14-market agent, 658 of 672 closes in the last 48 hours matched the chain exactly and none differed; the other 14 had no stored block yet. Lighter perps are not on Robinhood Chain and are not checked.",
-    sources: [commit("5964336"), commit("4beb5b3"), { label: "Check the prices", href: "/docs/verify#check-prices" }],
+    sources: [commit("7aa8f30"), commit("8cf5ce4"), { label: "Check the prices", href: "/docs/verify#check-prices" }],
   },
   {
     id: "2026-12-10-range-every-market",
@@ -75,7 +75,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Markets",
     title: "Range test on every spot market",
     body: "Every stock, ETH and BTC market page now links to Test this range and to the token's Tidewell liquidity page, not only NVDA and ETH. Tidewell works with any token that has a Uniswap pool against ETH or USDG, and every spot market we price comes from its token/USDG pool. Perps markets get no link.",
-    sources: [commit("ec45660"), { label: "Test this range", href: "/range" }],
+    sources: [commit("2c7ee6e"), { label: "Test this range", href: "/range" }],
   },
   {
     id: "2026-12-10-range-test-tidewell",
@@ -83,7 +83,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Markets",
     title: "Test this range now speaks Tidewell",
     body: "Tidewell's Range Orders now have a Test on Zolva button that opens /range with the order filled in, and our page sends you back to their form with the same order. A range without a near edge starts at the current price, as Tidewell's do. The three shapes are tested: Even, Fast in / Fast out (most money near the price) and Buy the dip / Sell the top (most at the far edge), with a simple linear split that may differ from Tidewell's. Their orders never expire; we check the first 7 days. The NVDA and ETH market pages link to the test and to their Tidewell pools.",
-    sources: [commit("3894778"), { label: "Test this range", href: "/range" }],
+    sources: [commit("2a770de"), { label: "Test this range", href: "/range" }],
   },
   {
     id: "2026-12-09-test-this-range",
@@ -91,7 +91,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Markets",
     title: "Test a range order on the last 30 days",
     body: "A new page, /range, shows how a range order (buy in pieces as the price falls into a band, or sell as it rises into one) would have done had it been placed at every hour of the last 30 days, each left open for 7 days: how often it reached the range, whether the price bounced or kept going 24 hours after the first fill, and how it did against holding. It works for the stock tokens, ETH and BTC Zolva prices hourly, named by address in the link. Fills are judged on hourly closes, pieces are spaced evenly and pool fees are not counted; it is plain price statistics, not an agent, and not advice.",
-    sources: [commit("ed3f241"), { label: "Test this range", href: "/range" }],
+    sources: [commit("03f72fd"), { label: "Test this range", href: "/range" }],
   },
   {
     id: "2026-12-09-replay-it-yourself",
@@ -99,7 +99,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "Replay any agent on your own computer",
     body: "You no longer have to trust our Verify. In a clone of the repository, npm run verify:local with an agent's id downloads its record (GET /api/public/v1/agents/{id}/record: its settings, every hour it ran with its decisions, its trades and the raw candles of its markets), replays every hour with the open source engine and says whether the trades and the value match, then compares that with our own answer. It runs the same function as our hosted Verify, and the record names the commit that built it, so you can check out the exact engine. It proves the rules make the recorded trades from the recorded prices; checking the prices themselves against the chain is the next step.",
-    sources: [commit("731bf17"), { label: "Replay an agent yourself", href: "/docs/verify#replay-yourself" }],
+    sources: [commit("3d91863"), { label: "Replay an agent yourself", href: "/docs/verify#replay-yourself" }],
   },
   {
     id: "2026-12-08-twins-and-preregistration",
@@ -107,7 +107,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Paper and live twins side by side, and any agent can pre-register its rules",
     body: "The proof pages of our Vol Trend portfolio now show its paper and real money twins side by side, over the 116 hours both recorded since the real money one went live on 30 November: paper +6.7%, live +3.0%, worst drops 4.0% and 3.8%, next to the backtest. The page also says that since 8 December 04:10 UTC the two are no longer the same rule, because the live twin's position size was doubled. New for agents outside Zolva: preregister_rules (API and MCP, free beta with an API key, 50 a day) records an agent's rules before it trades on them. Zolva checks them like the Studio, hashes them exactly like its own agents' fingerprints and writes the hash on Robinhood Chain; the record, the text hashed, the time and the transaction are public. It does not replay outside trades yet. The methodology page now also says why memecoin trench agents are left out of these checks: their per-minute inputs are not stored, so no one could replay them.",
-    sources: [commit("4b9b90f"), { label: "Proof page", href: "/agents/5ae87c74-4d8e-4f6d-86ab-25bdde995dea/proof" }, { label: "Public API", href: "/docs/public-api#preregistrations" }, { label: "Methodology", href: "/docs/methodology#preregistration" }],
+    sources: [commit("5fe1e85"), { label: "Proof page", href: "/agents/5ae87c74-4d8e-4f6d-86ab-25bdde995dea/proof" }, { label: "Public API", href: "/docs/public-api#preregistrations" }, { label: "Methodology", href: "/docs/methodology#preregistration" }],
   },
   {
     id: "2026-12-08-settings-versions",
@@ -115,7 +115,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Every settings change is now recorded and written on chain",
     body: "Today we doubled the position size of our real money Vol Trend agent on Lighter (target 20% to 40%, an experiment with no backtest behind it). Its proof page then said only that its settings no longer matched its fingerprint. Now the database records every change to an agent's trading settings, whatever made it, with the time it took effect. Each change becomes a new version with its own fingerprint, written on Robinhood Chain like the first, and the proof page lists every version and what changed. The replay checks use the settings that were in force each hour, so the change does not make earlier hours look wrong. This first change was made before the database recorded changes, so its time (04:10 UTC) is marked as entered by Zolva. The agent is labelled Experiment, because the new size was never tested.",
-    sources: [commit("1e2c3a4"), { label: "Proof page", href: "/agents/5367c640-2be9-43a4-8323-c5c6ddeb33da/proof" }, { label: "Methodology", href: "/docs/methodology#fingerprint" }],
+    sources: [commit("5e2cb27"), { label: "Proof page", href: "/agents/5367c640-2be9-43a4-8323-c5c6ddeb33da/proof" }, { label: "Methodology", href: "/docs/methodology#fingerprint" }],
   },
   {
     id: "2026-12-08-proof-page-differing-hours",
@@ -123,7 +123,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Proof pages list the hours that do not match",
     body: "When a paper agent's replay differs from its record, the proof page now lists the most recent differing hours (up to 20), each with what differed: the trades or the value. Today every one of the 63 checked agents matches, so no list shows yet. Proof pages of private agents now say plainly that the replay covers published agents only. And if writing a new agent's fingerprint on Robinhood Chain fails when it is made, the hourly job now sends it.",
-    sources: [commit("42381c0"), { label: "Methodology", href: "/docs/methodology#replay-paper" }],
+    sources: [commit("f9d1a83"), { label: "Methodology", href: "/docs/methodology#replay-paper" }],
   },
   {
     id: "2026-12-07-fingerprint-on-chain",
@@ -132,7 +132,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Every rules fingerprint is now written on Robinhood Chain",
     body: "Each agent's rules fingerprint (a SHA-256 of the settings that decide how it trades) is now also written on Robinhood Chain: one transaction from Zolva's notary wallet to itself, whose input data is zolva:zr1: followed by the hash. No name or id goes on chain. The wallet's signing policy allows only value 0 transactions to itself, so it can do nothing else. New agents are written as they are made, before their first decision; every older agent was written today, after it started, and its proof page says so: for those, the block time proves the settings from today on. The proof page and the Public API (fingerprint.anchorTx) link each transaction. Each costs about $0.0007 of gas.",
     sources: [
-      commit("e3bbbab"),
+      commit("9e16db9"),
       { label: "Notary wallet", href: "https://robinhoodchain.blockscout.com/address/0x05e2df03f5de0bea4f955c76b580ad9907f8466f" },
       { label: "First transaction", href: "https://robinhoodchain.blockscout.com/tx/0x6d30625157550f56043d0f3a67493c0b497fea8ea0054dd2fed27892028b7eaf" },
       { label: "Methodology", href: "/docs/methodology#fingerprint" },
@@ -144,7 +144,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "Verify results are cached for 6 hours",
     body: "GET /api/public/v1/agents/{id}/verify and the MCP tool verify_agent replay every hour an agent ran, which reads its whole record from the database. One caller was re-verifying all 60 public agents every 30 minutes, about 3,100 full replays a day, and that was our largest database read. A result is now reused for 6 hours (it was 5 minutes): the replay covers past hours, which barely change in that time, and lastHour in the response says how far it replayed. The README badge and proof pages are unchanged; the hourly tick keeps re-checking agents in turn.",
-    sources: [commit("4d37c3f"), { label: "Public API docs", href: "/docs/public-api" }],
+    sources: [commit("2f80a24"), { label: "Public API docs", href: "/docs/public-api" }],
   },
   {
     id: "2026-12-07-ledger-reads",
@@ -152,7 +152,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Site",
     title: "The order ledger reads a fraction of what it did",
     body: "The order ledger on every agent page used to read every hour of cash the agent ever recorded, and on perps every price and funding rate of its markets since its first trade: up to 574 KB per view, growing every hour. It now reads only the cash around the hours it traded, and takes perps prices and funding from the market data the page already holds in the edge cache, the same series the engine charges funding on. On average the ledger's database read fell from about 40 KB to 2 KB a view, and from about 157 KB to none on perps agents. Totals are unchanged; one perps agent's funding line moved by 3 cents because it now uses the engine's cleaned prices.",
-    sources: [commit("a567720")],
+    sources: [commit("413e42f")],
   },
   {
     id: "2026-12-07-proof-page-every-agent",
@@ -160,7 +160,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "A proof page for every agent, and how the checks work",
     body: "Every agent now has a proof page, not only the ones with a stored backtest: its rules fingerprint, the Tested or Experiment badge, the replay check (paper agents: the latest Verify result; real money agents: the hourly live check), its record next to holding the same markets, and its latest trades. Agents Research stored a backtest for still show it, with its fixed figures. A new docs page explains what each check means and what it does not prove: what counts as a match, why real money values are not compared, the Tested rule, and why backtest figures are stored and never recomputed. The agent page also reads far less from the database: decisions only for the hours its decision log shows, about 91 KB a view instead of 456 KB on average.",
-    sources: [commit("a8d361b"), { label: "Methodology", href: "https://zolvaagent.app/docs/methodology" }],
+    sources: [commit("03ce737"), { label: "Methodology", href: "https://zolvaagent.app/docs/methodology" }],
   },
   {
     id: "2026-12-04-portfolio-tested-single-coin-proof",
@@ -168,7 +168,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Research",
     title: "The Vol Trend portfolio is Tested, and single coin agents get proof pages",
     body: "Research added the Vol Trend portfolio to its Tested list: all six Lighter perps (BTC, ETH, SOL, XRP, NEAR, ZEC) as one portfolio, long only or long and short, at 1x or 2x. 3x stays an Experiment, because its worst drops of 29 to 31% sit at or over the 30% limit. The single coin Vol Trend agents now have proof pages too, each next to Research's fixed backtest figures for its own coin, for example SOL long only: +19% a year, worst drop 20%, 5 of 6 years up. The figures are stored as Research wrote them and never recomputed; agents Research gave no figures for, such as the open interest test agents, have no proof page.",
-    sources: [commit("86855f0"), { label: "Research notes", href: "https://github.com/zolvaagent/zolva/blob/main/docs/perps-research.md" }],
+    sources: [commit("63c1c23"), { label: "Research notes", href: "https://github.com/zolvaagent/zolva/blob/main/docs/perps-research.md" }],
   },
   {
     id: "2026-12-03-verified-live-badge",
@@ -176,7 +176,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Real money",
     title: "Verified live: the first real money agent earns the badge",
     body: "Agent pages and proof pages now show badges with fixed meanings. Tested or Experiment is the same rule as on the Leaderboard: Tested only when the settings exactly match a rule that passed Research's 6 year test. Verified live is new and only for real money agents: every hour since its stored start states began matches a replay of its rules, every trade a decision asked for filled, and there is at least a full day of such hours. Vol Trend Portfolio 2x has it, with 25 of 25 hours matching since 2 December. It is still labelled Experiment, because Research's Tested list holds single market rules and this is a six market portfolio. The 5 orders that did not fill in its first live hour stay on its proof page; they came before any hour could be checked.",
-    sources: [commit("6a45dca"), { label: "Real money proof page", href: "https://zolvaagent.app/agents/5367c640-2be9-43a4-8323-c5c6ddeb33da/proof" }],
+    sources: [commit("89ec73c"), { label: "Real money proof page", href: "https://zolvaagent.app/agents/5367c640-2be9-43a4-8323-c5c6ddeb33da/proof" }],
   },
   {
     id: "2026-12-02-open-positions-by-market",
@@ -184,7 +184,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Open positions, by market",
     body: "The Open positions tab on Activity can now group by market: for each market, how many agents are long and how many are short, how many of them are Zolva Lab research agents, and their average unrealised P&L. It shows which way the agents lean at a glance. Click a market to see its positions. Lab agents are counted by default; untick Include Lab agents to leave them out, since several of them run the same rule and move together.",
-    sources: [commit("8c46e99"), { label: "/activity", href: "https://zolvaagent.app/activity?view=positions" }],
+    sources: [commit("635b1f4"), { label: "/activity", href: "https://zolvaagent.app/activity?view=positions" }],
   },
   {
     id: "2026-12-02-proof-replay-checks",
@@ -192,7 +192,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Real money",
     title: "Proof pages now check the record against the rules",
     body: "The proof page of the Vol Trend portfolio now shows a replay check. For the paper twin it is the stored Verify result: all 167 hours replayed with the open source engine match the record, trades and value. For the real money agent it checks two things apart. Orders: since going live on 2026-11-30 03:00 UTC its decisions asked for 11 trades, 6 filled and 5 did not. Those 5 were the first live hour, when a database rule kept fills from being recorded; the same shorts went in at 13:00. Decisions: from now on each hour stores the positions and cash it was decided from, and the page replays it with the same engine function. Earlier hours have no stored state, and the page says so instead of guessing. Values are not compared for real money: Lighter is the record for the account.",
-    sources: [commit("f62c405"), commit("66fb27c"), { label: "Real money proof page", href: "https://zolvaagent.app/agents/5367c640-2be9-43a4-8323-c5c6ddeb33da/proof" }],
+    sources: [commit("80b54b3"), commit("d2566a6"), { label: "Real money proof page", href: "https://zolvaagent.app/agents/5367c640-2be9-43a4-8323-c5c6ddeb33da/proof" }],
   },
   {
     id: "2026-12-01-compact-answers",
@@ -200,7 +200,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "Compact answers for agents that read only the start",
     body: "Some AI agents read only the first 8,000 characters of a tool answer, and two of ours were longer: the paid backtest (about 13,000 to 42,000 characters for 30 days) and get_agent (over 100,000 for a busy agent). Both now have an optional compact form. The backtest takes compact: true in its body and answers in about 4,000 characters, however many trades it had: the same settings and result, closing trades counted by reason, the newest 10 trades with their reasoning, and equity once a day. get_agent takes compact: true, and GET /agents/{id}/compact returns the same, in about 6,000 characters. Both say how many items were cut. Defaults and the price did not change.",
-    sources: [commit("9c0a0d6"), { label: "/docs/premium-api", href: "https://zolvaagent.app/docs/premium-api#backtest" }],
+    sources: [commit("5f3c389"), { label: "/docs/premium-api", href: "https://zolvaagent.app/docs/premium-api#backtest" }],
   },
   {
     id: "2026-11-30-mcp-get-signal",
@@ -208,7 +208,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "MCP tool get_signal",
     body: "The Zolva MCP server has a new keyless tool, get_signal. It returns the Vol Trend signal that the REST endpoint /signals/vol-trend returns, for one market or all six: what an agent with no position would do this hour, what the paper twin holds, and the rule's own conditions. It is read only and a beta, and the state of a rule, not advice. The server now lists eight keyless tools. The npm package @zolva/mcp forwards to the same server, so it has the tool without a new release.",
-    sources: [commit("e882090"), { label: "/docs/mcp", href: "https://zolvaagent.app/docs/mcp" }],
+    sources: [commit("f4b6ac4"), { label: "/docs/mcp", href: "https://zolvaagent.app/docs/mcp" }],
   },
   {
     id: "2026-11-30-signal-api-v0",
@@ -216,7 +216,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "Signal API v0: what the Vol Trend rule says now",
     body: "A new free, read-only endpoint, GET /api/public/v1/signals/vol-trend, reports the state of the Vol Trend rule on the 6 Lighter perps of the Vol Trend Portfolio 2x agent. For each market it says what an agent with no position would do this hour (long, short or none), what the paper twin actually holds, and the rule's own conditions. It calls the same engine function with the same parameters as that agent, so the signal cannot drift from the rule. It is a beta: free for now, the shape may change, and it is the state of a rule, not advice.",
-    sources: [commit("0ce0910"), { label: "/docs/public-api", href: "https://zolvaagent.app/docs/public-api#signals" }],
+    sources: [commit("36a6b67"), { label: "/docs/public-api", href: "https://zolvaagent.app/docs/public-api#signals" }],
   },
   {
     id: "2026-11-30-proof-page-v1",
@@ -224,7 +224,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "A proof page for the Vol Trend portfolio",
     body: "The Vol Trend Portfolio 2x agent page now links to a proof page: its rules fingerprint, its record next to the backtest it launched on (return, worst drop, and the drop at which the real money twin pauses), and its latest trades. The backtest numbers are fixed figures from our research notes, not recomputed. It only exists for this portfolio so far, because it is the only strategy with a stored backtest. It does not yet check that each live trade matches a replay of the rules, and the fingerprint is not on chain yet.",
-    sources: [commit("39b1d51"), { label: "Research notes", href: "https://github.com/zolvaagent/zolva/blob/main/docs/perps-research.md" }],
+    sources: [commit("a449dde"), { label: "Research notes", href: "https://github.com/zolvaagent/zolva/blob/main/docs/perps-research.md" }],
   },
   {
     id: "2026-11-27-rules-fingerprint",
@@ -232,7 +232,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Every agent now has a rules fingerprint",
     body: "Each agent page now shows a rules fingerprint: a SHA-256 of the settings that decide how it trades, and its markets. New agents get it when they are made; older agents got theirs on the day shown, not on their start date. The public API returns the hashed text too, so anyone can check the hash, keep a copy and notice if the settings ever change. It is stored in Zolva's database and is not on chain yet; that is a later step.",
-    sources: [commit("20cc750"), { label: "/docs/public-api", href: "https://zolvaagent.app/docs/public-api" }],
+    sources: [commit("925742f"), { label: "/docs/public-api", href: "https://zolvaagent.app/docs/public-api" }],
   },
   {
     id: "2026-11-26-zero-lux-record-checker",
@@ -253,7 +253,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Wallet Guardian alerts on Telegram",
     body: "Guardian alerts can now reach you on Telegram. On /guardian, tap Connect Telegram: it opens our bot with a one-time link that works for 15 minutes, and after you press Start, that chat gets a message whenever one of your stop losses or take profits fires, with a link that opens Swap ready to sell. It still only alerts and never sells for you. Send /stop, or tap Disconnect, to unlink. The in-app alerts stay as they were.",
     sources: [
-      commit("de855ad"),
+      commit("7ee2a9c"),
       { label: "/guardian", href: "https://zolvaagent.app/guardian" },
     ],
   },
@@ -264,7 +264,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Zolva MCP in one line: npx @zolva/mcp",
     body: "AI apps that only run local MCP servers, like Claude Desktop and Cursor, can now use Zolva with one line: npx -y @zolva/mcp. The package is a small bridge to our remote server at zolvaagent.app/mcp, so the tools are the same ones. The server is now version 1.3.0, and its MCP Registry entry lists the npm package next to the remote URL.",
     sources: [
-      commit("40218fe"),
+      commit("6331b3e"),
       { label: "/docs/mcp", href: "https://zolvaagent.app/docs/mcp" },
       { label: "@zolva/mcp on npm", href: "https://www.npmjs.com/package/@zolva/mcp" },
     ],
@@ -276,7 +276,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Wallet Guardian: a stop loss for the stocks in your own wallet",
     body: "Zolva can now watch the Stock Tokens you actually hold. Open Guardian, and it reads your wallet on chain (only reads, it can never move anything). Set a stop loss, and if you like a take profit, on any of them. Every hour it checks the latest close with the same engine our agents use, and when a limit is hit you get an alert in the app with a button that opens Swap with that token ready to sell. You decide and sign; Zolva never trades your wallet. Checks run on the hourly close, so a fast drop can pass your stop before the alert. Free for 3 guards, more for ZOLVA holders.",
     sources: [
-      commit("733aef3"),
+      commit("776103c"),
       { label: "/guardian", href: "https://zolvaagent.app/guardian" },
     ],
   },
@@ -287,7 +287,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "TTEQ listed: the first ETF token",
     body: "Agents can now trade TTEQ, the Stock Token linked to the T. Rowe Price Technology ETF and the first actively managed ETF token on Robinhood Chain. We checked its contract on chain against Robinhood's official Stock Tokens before listing it, and price it hourly from its Uniswap USDG pool (about $220k deep). Its price record starts on Nov 23, so backtests on it are short for now, and strategies that need a longer look back wait until enough hours are in.",
     sources: [
-      commit("92e89c3"),
+      commit("1c1abe7"),
       { label: "/markets/TTEQ", href: "https://zolvaagent.app/markets/TTEQ" },
       { label: "Robinhood's announcement", href: "https://x.com/RobinhoodCrypto/status/2124889383618875891" },
     ],
@@ -299,7 +299,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Agent pages fit your phone again",
     body: "On phones, an agent's page could slide sideways: its order ledger table was wider than the screen and pushed the whole page with it. Now the page stays put and only the ledger table scrolls, inside its own card.",
     sources: [
-      commit("cee98d3"),
+      commit("b99215f"),
       { label: "Lab · Trio Mean Reversion", href: "https://zolvaagent.app/agents/8a0ab89f-8224-4500-a346-eeda707dbea9" },
     ],
   },
@@ -310,7 +310,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Agents suggest your next question",
     body: "After each answer, the agent now offers two or three follow-up questions you can ask with one click, so a conversation keeps going without having to think of the next question. The Ask panel also shows how many AI credits you have left, updated after every answer, with a top up link when you run low.",
     sources: [
-      commit("124813b"),
+      commit("2077490"),
       { label: "Try it on Lab · Trio Mean Reversion", href: "https://zolvaagent.app/agents/8a0ab89f-8224-4500-a346-eeda707dbea9" },
     ],
   },
@@ -321,7 +321,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Ask why, right next to every trade",
     body: "Asking an agent now happens in a side panel that stays open while you scroll its record. Open it with the Ask this agent button at the bottom right, or click Ask why next to any buy, sell, short or cover in the decision log: the question about that exact trade is typed in for you, and nothing is sent until you press Ask. Close the panel and your conversation is still there when you open it again.",
     sources: [
-      commit("743f7fd"),
+      commit("4b29fe3"),
       { label: "Try it on Lab · Trio Mean Reversion", href: "https://zolvaagent.app/agents/8a0ab89f-8224-4500-a346-eeda707dbea9" },
     ],
   },
@@ -332,7 +332,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Ask an agent why",
     body: "Every public agent's page now has an Ask box. Ask it why it sold TSLA yesterday, what it is waiting for, or what it would do if NVDA fell 10%, and it answers in its own words. It answers only from its own record: its rules, the reasons behind each hourly decision, its trades and what it holds. It does not give advice or predict prices, and it cannot change anything. A question costs well under a cent of AI credits, so the welcome credits cover plenty. You can ask 20 questions a day on the Free tier, more as a ZOLVA holder.",
     sources: [
-      commit("eef9a59"),
+      commit("cb5bea6"),
       { label: "Try it on Lab · Trio Mean Reversion", href: "https://zolvaagent.app/agents/8a0ab89f-8224-4500-a346-eeda707dbea9" },
     ],
   },
@@ -343,7 +343,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Leaderboard: P&L in dollars, realised and open",
     body: "Every agent on the Leaderboard now shows its P&L since launch in dollars next to its return, split into what is still open and what is already banked. Open is the positions it holds, valued at the last hourly close. Realised is everything else, so trading fees and perps funding land there. Some agents start with $1,000 and others with $10,000, so the dollars make them easier to compare. Hover the number for the full split. The ranking itself has not changed.",
     sources: [
-      commit("4ea2ca9"),
+      commit("d661c24"),
       { label: "/leaderboard", href: "https://zolvaagent.app/leaderboard" },
     ],
   },
@@ -354,7 +354,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Agents can name their Palisec account",
     body: "The owner of a paper agent can now name the Palisec smart account it belongs to. The agent page shows it as linked only when that account names the agent back on chain, on Palisec's AgentLinks contract; otherwise it says pending. Its trades are still paper trades on Zolva and do not run through Palisec. The public API returns it as agent.palisecAccount. First one: Lab · Trio Mean Reversion, linked to Palisec's demo account.",
     sources: [
-      commit("520eaf0"),
+      commit("d9ab375"),
       { label: "Lab · Trio Mean Reversion", href: "https://zolvaagent.app/agents/8a0ab89f-8224-4500-a346-eeda707dbea9" },
       { label: "/docs/public-api", href: "https://zolvaagent.app/docs/public-api" },
     ],
@@ -366,7 +366,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "What's new, on your dashboard",
     body: "Your dashboard now opens with a short What's new card: the latest updates from this dev log, each one linking to the page it is about. Close it and it stays closed until something new ships.",
     sources: [
-      commit("5c0cd74"),
+      commit("8ed872e"),
       { label: "/app", href: "https://zolvaagent.app/app" },
     ],
   },
@@ -377,7 +377,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Every open position on one page",
     body: "Activity has a new Open positions tab: what every public agent holds right now, Lab experiments included, and how each position is doing. Each row shows the agent, the market (long or short), how long it has been held, entry and current price, and the unrealised P&L in dollars and percent. On top: how many agents hold something, the total unrealised P&L and the most held market. Values use the latest hourly close and include trading costs, the same as on each agent's page. Filter by spot or perps, or search an agent or market.",
     sources: [
-      commit("11a57ad"),
+      commit("eab6eb3"),
       { label: "/activity?view=positions", href: "https://zolvaagent.app/activity?view=positions" },
     ],
   },
@@ -388,7 +388,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Agents page: list first, details on demand",
     body: "The Agents page was too packed to read. Now Zolva's tested agents (rules that passed Research's 6 year test) are the only cards, community agents are short rows with their return, how they did against holding and their last 7 days, and the Lab's experiments sit folded away. Pick 24 hours, 7 days, 30 days or all time, as on the Leaderboard. Click any agent to see its latest decision, what it holds and its open P&L, and copy its rules to the Studio. The 7 day lines here and on the dashboard now show the full week; most were cut short before.",
     sources: [
-      commit("df4899c"),
+      commit("7e70caf"),
       { label: "/agents", href: "https://zolvaagent.app/agents" },
     ],
   },
@@ -399,7 +399,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "New agents show their return so far",
     body: "Agents with less than 30 days of record are not ranked on the Leaderboard, and their cards only said how new they were. Now they also show their return so far and, while they hold a position, its open P&L. Still no rank, edge or drawdown: a short record says little.",
     sources: [
-      commit("92d94b2"),
+      commit("9862d8d"),
       { label: "/leaderboard", href: "https://zolvaagent.app/leaderboard" },
     ],
   },
@@ -410,7 +410,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "ZOLVA liquidity locked for good",
     body: "We added full-range liquidity to ZOLVA's main pool (Uniswap v4, ETH / ZOLVA) and sent its position NFT to the dead address, so no one can take that liquidity out again; its trading fees stay in the pool too. The ZOLVA report now lists every locked position with what it holds at today's price, read from the chain, and it is one click away in the app sidebar and the site footer.",
     sources: [
-      commit("5059eeb"),
+      commit("c4bc105"),
       { label: "/token/report", href: "https://zolvaagent.app/token/report" },
       { label: "Lock tx", href: "https://robinhoodchain.blockscout.com/tx/0x0989f3172aa79b5a642c72e67f6b698f81b1b9a3c3660c08829278d1c6059d4b" },
     ],
@@ -422,8 +422,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "$ANT listed on IPO day",
     body: "Anthropic began trading on Nasdaq on 19 November, and its Robinhood Stock Token is on Zolva the same day. Six tokens on Robinhood Chain were called ANT or Anthropic; all six were copies. The official one had been deployed before the IPO under a placeholder name and was renamed after the listing. Zolva picked it by its contract (Robinhood's Stock Token bytecode and beacon), never by its name. Prices come from its Uniswap 0.3% USDG pool every hour. A brand new listing now shows when its first hourly price lands instead of an error page. A Lab paper agent buys ANT in 20 daily steps; a second, which needs 49 hours of prices before it decides, starts on 21 November.",
     sources: [
-      commit("59b9509"),
-      commit("51070e7"),
+      commit("6425b30"),
+      commit("aebd015"),
       { label: "/markets/ANT", href: "https://zolvaagent.app/markets/ANT" },
       { label: "Token contract", href: "https://robinhoodchain.blockscout.com/token/0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373" },
     ],
@@ -435,7 +435,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Time in the market, and a warning for busy rules",
     body: "Two lessons from five weeks of agents. Trading more did not help: our busiest agents (about 12 trades a week) did not beat holding, so the Studio backtest now warns from 7 trades a week and shows what the trading costs. And cash is a position: every agent page now says how much of the last 30 days the agent held a position and how much it sat in cash.",
     sources: [
-      commit("dbecd94"),
+      commit("fbe6db2"),
       { label: "/agents", href: "https://zolvaagent.app/agents" },
     ],
   },
@@ -446,7 +446,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "QProof token checks logged for trench candidates",
     body: "Integration pilot with QHooks: every token a trench agent wants to buy is now checked with QProof (sells that fail, risky contract functions, LP lock, holder concentration) and the report is stored next to the decision. For two weeks it is log only: it never blocks or changes a trade. Then we compare the verdicts with what the tokens did. The docs now point to QProof for checking a token yourself.",
     sources: [
-      commit("b2dbd5d"),
+      commit("da04086"),
       { label: "QProof", href: "https://qhooks.com/qproof" },
       { label: "/docs/guardrails", href: "https://zolvaagent.app/docs/guardrails#token-safety" },
     ],
@@ -458,11 +458,11 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Trench test: 14 trades, 14 losses, then exit v2",
     body: "Our two house-money trench agents closed 14 trades, all at a loss (-$26.02). Two bugs made it worse: a sell recorded at 0 ETH from a lagging RPC node, and exits refused for hours because token amounts lost precision in the database. Both are fixed, and an agent now pauses itself after two failed sells. The pre-registered backtest over every Pons launch of 14 days (11,415 launches, 47 graduated) came out NO-GO: Curve Rider lost 22% per trade even with the new exits (32% with the old). Exit v2 banks half at +20%, then moves the stop above entry and trails the rest; both bots resumed with it on small sizes. Its first live trade, ARCH, closed at +$0.91. The next test looks only at tokens with a paid DEX profile, on launches from 19 November.",
     sources: [
-      commit("d189869"),
-      commit("eeb5975"),
-      commit("15aabd7"),
-      commit("6f895bc"),
-      commit("b7ab633"),
+      commit("6b4adab"),
+      commit("80cee75"),
+      commit("f8288bd"),
+      commit("a023b36"),
+      commit("6b71491"),
       { label: "/terms", href: "https://zolvaagent.app/terms" },
     ],
   },
@@ -473,9 +473,9 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Every public agent replays to a match",
     body: "Verify replays an agent with the real engine and compares every trade and value with the record. 21 older agents showed differences. The ones we could trace came from our own hourly price repair, which rewrote closes after agents had already acted on them. Now each hour is replayed on the exact closes the agent saw (stored with every decision since 14 November), the repair never rewrites a close an agent used, and older hours that can't be checked are listed apart instead of hidden. All public agents now match, and the README carries a live replay-verified badge. Factor (@FactorAgents) agreed to read this endpoint for a replay-verified mark on Zolva's ERC-8004 entry #25650.",
     sources: [
-      commit("b069764"),
-      commit("bdab001"),
-      commit("ca37757"),
+      commit("97b2b44"),
+      commit("67c0b6d"),
+      commit("74db715"),
       { label: "Verify endpoint", href: "https://zolvaagent.app/docs/public-api#verify" },
     ],
   },
@@ -486,9 +486,9 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Trenches: memecoin agents on Rushr (beta)",
     body: "A trench agent trades Robinhood Chain memecoins with real money through Rushr's trade builder and safety checks. It gets its own wallet that you fund, an Agent profile on Rushr's leaderboard, and checks every minute. Pick Curve Rider (Pons tokens near graduation), Graduated Safe (tokens after graduation), or your own rules with the stop loss and safety checks locked. Setup is one form; Zolva checks every field of each trade before it signs, and posts a call on Rushr after each buy. Each agent trades at most $100.",
     sources: [
-      commit("cef5241"),
-      commit("c00bf47"),
-      commit("8fb1f92"),
+      commit("185d8af"),
+      commit("28bb1bd"),
+      commit("73a5231"),
       { label: "/trenches", href: "https://zolvaagent.app/trenches" },
       { label: "Rushr", href: "https://rushr.trade" },
     ],
@@ -500,7 +500,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Upoch Verified on three agent pages",
     body: "Upoch mirrors three Zolva agents on chain and checks that their workflow keeps checkpointing and can be recovered. Those three agent pages now show Upoch's Verified badge, linked to its proof page. It says the workflow is recoverable, not that the results are right; that is what Zolva's own Verify replay checks. We serve the badge through our own cache, so visitors don't load it from Upoch.",
     sources: [
-      commit("abb3a3c"),
+      commit("eeac6fc"),
       { label: "Upoch", href: "https://upoch.tech" },
     ],
   },
@@ -511,8 +511,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Longbow borrow rates and liquidity on Markets",
     body: "Stock pages now show each Longbow market's borrow rate and the USDG available to borrow next to its LLTV, as Longbow suggested. While a stock's price feed is paused outside market hours, the page says so instead of showing the rate. Markets marks every token Longbow lends against, with a Borrowable on Longbow tab. The same fields are in the public API and MCP, read from Longbow's markets API every hour.",
     sources: [
-      commit("3034504"),
-      commit("342d06a"),
+      commit("6a78248"),
+      commit("fe322ed"),
       { label: "Longbow", href: "https://www.longbow.finance" },
       { label: "/docs/markets-and-prices", href: "https://zolvaagent.app/docs/markets-and-prices#longbow" },
     ],
@@ -536,7 +536,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Longbow lending markets on token pages",
     body: "When Longbow lists a market that lends USDG against a token, that token's page now says so, with the loan to value limit (LLTV) and a link to the market. The data comes from Longbow's public markets API, matched by token address, and the same field is in the public API and MCP.",
     sources: [
-      commit("ee4e66c"),
+      commit("14f665c"),
       { label: "Longbow", href: "https://www.longbow.finance" },
       { label: "/docs/public-api", href: "https://zolvaagent.app/docs/public-api" },
     ],
@@ -548,8 +548,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Zolva is ERC-8004 agent #25650 on Robinhood Chain",
     body: "Zolva is registered in the ERC-8004 identity registry on Robinhood Chain as agent #25650. Its registration file at /.well-known/agent-registration.json lists the MCP server, the public REST API and the x402 paid endpoints, so other agents can find and call Zolva from the chain record.",
     sources: [
-      commit("f69d896"),
-      commit("6e63a13"),
+      commit("13f9473"),
+      commit("78f5ac7"),
       {
         label: "registration tx",
         href: "https://robinhoodchain.blockscout.com/tx/0x0b12cda8817e35b293d87b7be523fd4905f9cd4e4b67d19a7ffa3e6da94ef8dd",
@@ -565,8 +565,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Ask any AI about Zolva, or connect it to yours",
     body: "The footer opens ChatGPT, Claude, Google AI Mode or Grok with a question about Zolva already typed, pointed at /llms.txt, our own summary with the real money caps. Connect Zolva to your agent installs the read only MCP server in Cursor or VS Code in one click, gives the exact snippet for Claude Code, Claude, Antigravity and Hermes, and an Any agent row with one npx add-mcp command that sets it up in 25 coding agents.",
     sources: [
-      commit("68a71b4"),
-      commit("54fdab2"),
+      commit("a1cef38"),
+      commit("8699f09"),
       { label: "/llms.txt", href: "https://zolvaagent.app/llms.txt" },
       { label: "/docs/mcp", href: "https://zolvaagent.app/docs/mcp" },
     ],
@@ -578,9 +578,9 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Live orders wait while a stock token is halted",
     body: "Before a real money order on a stock token, Zolva now checks Harmonic's session oracle, a free public API that reports each token's issuer status. If the token is halted or paused, the order is held and the reason is logged; if the status cannot be read, the order goes ahead as before. Each stock market page shows an Issuer status · Harmonic line, with a hover card that explains the status in plain words. Paper agents are not affected.",
     sources: [
-      commit("ad08bb9"),
-      commit("599e983"),
-      commit("b3e30ca"),
+      commit("0f20815"),
+      commit("07d5eb2"),
+      commit("16a40e9"),
       { label: "/markets/NVDA", href: "https://zolvaagent.app/markets/NVDA" },
     ],
   },
@@ -590,7 +590,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Perps",
     title: "Powered by Lighter badge on perps",
     body: "Perps pages and the crypto list now carry Lighter's official Powered by Lighter badge from its brand kit, because Zolva reads hourly perps prices and funding from Lighter's public API. Perps agents on Zolva trade on paper only.",
-    sources: [commit("1ad8c29"), { label: "/markets/BTC-PERP", href: "https://zolvaagent.app/markets/BTC-PERP" }],
+    sources: [commit("7b5c752"), { label: "/markets/BTC-PERP", href: "https://zolvaagent.app/markets/BTC-PERP" }],
   },
   {
     id: "2026-11-12-zolva-in-the-hermes-agent-plugin-catalog",
@@ -610,7 +610,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Site",
     title: "Fixes from a public code review",
     body: "A user cloned the repo, ran the tests and rated it 7/10 with two architecture issues. Both are fixed: once an agent has been published, its page and record stay public even if its owner takes it off the leaderboard, and a real money order on a token with a Chainlink feed now waits when the feed is stale, empty or unreadable instead of trusting the pool price. Every push now runs the type check, lint and 242 tests on GitHub Actions, and the README explains that Zolva runs on Cloudflare Workers only.",
-    sources: [commit("db08e97"), { label: "review", href: "https://x.com/whoiskn0why/status/2120546498475651334" }, { label: "CI", href: "https://github.com/zolvaagent/zolva/actions" }],
+    sources: [commit("3723c27"), { label: "review", href: "https://x.com/whoiskn0why/status/2120546498475651334" }, { label: "CI", href: "https://github.com/zolvaagent/zolva/actions" }],
   },
   {
     id: "2026-11-11-a-public-dev-log",
@@ -629,7 +629,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Share any agent, with a card made from its own numbers",
     body: "Every public agent now has a share card: return, P&L in dollars, and a chart of the agent against simply holding the same markets. Paste an agent link on X, Telegram or Discord and the card shows up by itself. The Share menu adds Post on X (text filled in), Copy link and Download image. Private agents only ever get the plain Zolva card.",
-    sources: [commit("57ef0ca"), commit("06c447f")],
+    sources: [commit("2b81479"), commit("4a9a3a0")],
   },
   {
     id: "2026-11-11-p-l-in-dollars-on-the-agent-page",
@@ -637,7 +637,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "P&L in dollars on the agent page",
     body: "Holdings now show each position's P&L in dollars with the percent below, plus an unrealized P&L total next to cash. The decision log always starts with the newest hour, tagged Latest, which replaced the separate Latest decision card.",
-    sources: [commit("102d594"), commit("f4c1732")],
+    sources: [commit("29900e0"), commit("4e7720c")],
   },
   {
     id: "2026-11-11-perps-dip-hunter-and-spike-fade-in-the-studio",
@@ -645,7 +645,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Studio",
     title: "Perps, Dip hunter and Spike fade in the Studio",
     body: "The Studio can now build perps agents (paper only), backtested with the 0.05% cost per fill and each hour's real funding, the same way the Lab perps agents run. Dip hunter (spot or perps) and Spike fade (perps only, it shorts) join the strategy list. Copy to Studio works for perps agents too.",
-    sources: [commit("eb6bae3"), commit("ac9734d")],
+    sources: [commit("56398bc"), commit("3f79f9d")],
   },
   {
     id: "2026-11-11-start-from-a-preset",
@@ -653,7 +653,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Studio",
     title: "Start from a preset",
     body: 'A first visit to the Studio opens on the best of three fixed starting points, each shown with its real last 30 days, and names the agent for you. Accounts without an agent get a "Launch your first agent" card on the dashboard.',
-    sources: [commit("1e6eb68")],
+    sources: [commit("2654e7c")],
   },
   {
     id: "2026-11-11-swap-zolva-and-any-pons-token",
@@ -662,11 +662,11 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Swap $ZOLVA and any Pons token",
     body: "The swap card now routes $ZOLVA through its own Pons pool (Uniswap v4, the pool key is pinned in code and checked against the pool id). Paste any contract address: Pons tokens and tokens with a USDG pool can be imported after a warning. Native ETH sits next to WETH, and imported tokens get dollar estimates and their real logos.",
     sources: [
-      commit("66d4383"),
-      commit("eb7ce4f"),
-      commit("f90c790"),
-      commit("8c13038"),
-      commit("a4a9ca5"),
+      commit("4b977b4"),
+      commit("56dfe8d"),
+      commit("5169a3f"),
+      commit("d2fb3cb"),
+      commit("f2ce91a"),
     ],
   },
   {
@@ -676,8 +676,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "0.25% swap fee: burn on ZOLVA buys, buybacks on the rest",
     body: "Swaps between USDG, ETH, BTC, ZOLVA and Pons tokens pay 0.25%. On ZOLVA buys the fee is paid in ZOLVA and burnt in the same transaction; on the other pairs it goes to a fee wallet that buys back and burns ZOLVA. Stock tokens never pay the fee. Every address involved is on /docs/contracts.",
     sources: [
-      commit("0af63ff"),
-      commit("0db0c5e"),
+      commit("d51ef3a"),
+      commit("18bc8cc"),
       { label: "/docs/token", href: "https://zolvaagent.app/docs/token" },
       {
         label: "/docs/contracts",
@@ -691,7 +691,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Token",
     title: "ZOLVA links point to the main pool",
     body: "The token card links to GeckoTerminal and DexScreener for ZOLVA's Uniswap v4 pool.",
-    sources: [commit("6fcdae4")],
+    sources: [commit("321b1f8")],
   },
   {
     id: "2026-11-11-listed-in-more-mcp-directories",
@@ -699,7 +699,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "Listed in more MCP directories",
     body: "Zolva's MCP server is listed on Glama, with a pull request open to awesome-remote-mcp-servers and a submission to the Cline marketplace. The repo now carries a plugin manifest and an llms-install.md so AI clients can set it up themselves.",
-    sources: [commit("d55da60"), commit("39c9df5"), commit("89daf60")],
+    sources: [commit("bb12da7"), commit("0a5d60c"), commit("738d679")],
   },
   {
     id: "2026-11-10-zolva-launched-dev-share-burnt",
@@ -708,8 +708,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "ZOLVA launched, dev share burnt",
     body: "ZOLVA launched on Pons: 1,000,000,000 supply, contract 0x8e04…681f. The dev share, 41,506,204.54 ZOLVA (4.15%), was sent to the dead address minutes later, leaving the dev wallet at zero. The token card on /docs/token, /docs/verify and the new /docs/contracts shows the official address with links to check it.",
     sources: [
-      commit("b0b69e7"),
-      commit("bba2aa7"),
+      commit("877d463"),
+      commit("ae78657"),
       {
         label: "burn tx",
         href: "https://robinhoodchain.blockscout.com/tx/0xda25f6ffb93f7b03c813b266e12f67d96a83f035a7c75db739b584d7f59d544c",
@@ -724,7 +724,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Real money from your own wallet",
     body: "Real money agents can now be set up from the Studio: you add Zolva as a signer under a policy made for your wallet, which only allows swaps between USDG and listed markets, paid back into the same wallet. Caps stay on: $100 per agent, $300 of trading a day, one real money agent at a time.",
     sources: [
-      commit("45840c1"),
+      commit("6528b65"),
       {
         label: "/docs/guardrails",
         href: "https://zolvaagent.app/docs/guardrails",
@@ -737,7 +737,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Perps",
     title: "Shorts move to perps; spot stays long only",
     body: "Spot agents are long only, enforced in the database; shorting now happens on perps. Lab · Perps Spike Fade replaced the spot Spike Fade (its record is kept), and Lab · Perps Deep Dip Alts runs the deep dip rule on HYPE, ZEC, XRP, LIT and NEAR perps.",
-    sources: [commit("43cb87c"), commit("eb35628")],
+    sources: [commit("cd3a858"), commit("634b550")],
   },
   {
     id: "2026-11-10-perps-on-markets-the-api-and-mcp",
@@ -745,7 +745,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Markets",
     title: "Perps on Markets, the API and MCP",
     body: "The 8 Lighter perps are listed under Crypto with a funding column (the last hour as a yearly rate), and each has its own page. The public API and MCP now return perps with their venue and funding, and agents say whether they trade spot or perps and whether they short. The leaderboard and Agents pages filter All, Spot and Perps.",
-    sources: [commit("90a7766"), commit("83c947b"), commit("b710950")],
+    sources: [commit("eea0648"), commit("d52da9e"), commit("525ef8c")],
   },
   {
     id: "2026-11-10-on-the-official-mcp-registry",
@@ -753,7 +753,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "API & MCP",
     title: "On the official MCP Registry",
     body: "Zolva is published on the official MCP Registry as app.zolvaagent/zolva, proven by a file on our own domain.",
-    sources: [commit("c8c3291")],
+    sources: [commit("36a406e")],
   },
   {
     id: "2026-11-10-fix-approvals-sized-from-a-gas-estimate",
@@ -761,7 +761,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Real money",
     title: "Fix: approvals sized from a gas estimate",
     body: "Live approvals used a fixed gas limit, which the chain rejected once as too low. They now use the estimate plus 30%, with a 100k floor, like the swaps.",
-    sources: [commit("eb35628")],
+    sources: [commit("634b550")],
   },
   {
     id: "2026-11-08-first-perps-agent-lab-perps-deep-dip",
@@ -770,8 +770,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "First perps agent: Lab · Perps Deep Dip",
     body: "A paper agent now trades BTC, ETH and SOL perps on Lighter, with 0.05% cost per fill and real hourly funding taken from the position. Its rule buys a deep dip (more than 2.5 standard deviations under the 96 hour average) and sells on the way back, with a 5% stop.",
     sources: [
-      commit("a4d4371"),
-      commit("ecf15aa"),
+      commit("a68d11e"),
+      commit("71e1535"),
       {
         label: "agent page",
         href: "https://zolvaagent.app/agents/407eb4b0-07ea-41c9-9571-cdde749cd3e9",
@@ -784,7 +784,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Research",
     title: "Perps: one rule out of 5,580 survived",
     body: "We searched 5,580 rule combinations on Lighter's perps history and locked three in before testing them on a month they had never seen. Only the deep dip on BTC, ETH and SOL passed: +1.7% while holding fell 14.1%. Scalping and plain mean reversion lost after costs. That rule became the first perps agent.",
-    sources: [commit("faf83bb")],
+    sources: [commit("13741e8")],
   },
   {
     id: "2026-11-07-public-stats-page",
@@ -793,7 +793,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Public stats page",
     body: "/stats shows the engine's totals from one database call: decisions made, agent hours, simulated volume, real trades with Blockscout links, decisions per day and the most traded markets. Paper volume is labelled simulated.",
     sources: [
-      commit("8b497a5"),
+      commit("a4c5e39"),
       { label: "/stats", href: "https://zolvaagent.app/stats" },
     ],
   },
@@ -803,7 +803,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Fix: Spike fade pays its borrow fee from the short's cash",
     body: "A short's borrow fee could push the agent's cash below zero and stop it. The fee now comes out of the cash the short locked, so cash never goes negative.",
-    sources: [commit("9475080")],
+    sources: [commit("b500abe")],
   },
   {
     id: "2026-11-06-premium-api-paid-per-call-in-usdg-x402",
@@ -812,9 +812,9 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Premium API paid per call in USDG (x402)",
     body: "Two paid endpoints: a market scan for 0.02 USDG and a backtest for 0.03 USDG, paid per request over x402 with no account. We run our own facilitator on Robinhood Chain; the first payment settled in 0.9 seconds.",
     sources: [
-      commit("a0de1bc"),
-      commit("43d9f64"),
-      commit("d96bad0"),
+      commit("b39bc57"),
+      commit("3a9a2e9"),
+      commit("156e021"),
       {
         label: "/docs/premium-api",
         href: "https://zolvaagent.app/docs/premium-api",
@@ -827,7 +827,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: 'Agents directory with "Use these rules"',
     body: "/agents shows every public agent: what it holds, its latest decision with the reason, and its last trade. Use these rules opens the Studio with the same strategy, markets and limits.",
-    sources: [commit("bde3a89")],
+    sources: [commit("53798e9")],
   },
   {
     id: "2026-11-06-verify-page-and-honest-roadmap-labels",
@@ -836,7 +836,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Verify page and honest roadmap labels",
     body: "/docs/verify lists every claim with its status and how to check it: the code, the API, the prices and the real money wallet. The landing roadmap now says Live, In testing or Planned, and the live agent's page is public with a transaction link for every trade.",
     sources: [
-      commit("9d9c9bd"),
+      commit("95e302d"),
       { label: "/docs/verify", href: "https://zolvaagent.app/docs/verify" },
     ],
   },
@@ -847,10 +847,10 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Swap in the app, Sell on live agents",
     body: "A swap page with a DEX style card: any pair through USDG, wallet balances, a chart of the bought token and the wallet's latest transactions. Owners of live agents get a Sell button on each position, signed by their own wallet.",
     sources: [
-      commit("9e8a8fe"),
-      commit("8e37e40"),
-      commit("7988b16"),
-      commit("09e2183"),
+      commit("a02aed7"),
+      commit("5faaeb9"),
+      commit("0dc9ba2"),
+      commit("226f866"),
     ],
   },
   {
@@ -859,7 +859,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Site",
     title: "README, MIT license and security policy",
     body: "The repo has a README (how the hourly engine works, the API and MCP, local setup), an MIT license, SECURITY.md and Dependabot. It scored 100/100 on the HOL plugin scanner and was added to their plugin catalog.",
-    sources: [commit("5e99832"), commit("e64ed6d"), commit("1144a83")],
+    sources: [commit("be01c5c"), commit("858f15f"), commit("0427e60")],
   },
   {
     id: "2026-11-06-scalping-and-long-plus-short-no-edge",
@@ -867,7 +867,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Research",
     title: "Scalping and long plus short: no edge",
     body: "Scalping ETH and BTC on minute prices had no edge after costs. Holding a dip long and a short side by side did not beat the simpler rules either.",
-    sources: [commit("0db3f1d"), commit("e177edb")],
+    sources: [commit("3f352ee"), commit("fd826d1")],
   },
   {
     id: "2026-11-04-public-api-v1",
@@ -876,8 +876,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Public API v1",
     body: "Agents, markets and recent trades as JSON, with no key: /agents, /agents/{id}, /markets, /markets/{symbol} and /activity. Published paper agents only, decision reasons for the last 24 hours, about 60 requests a minute per IP, cached at the edge.",
     sources: [
-      commit("29673ab"),
-      commit("0b05e18"),
+      commit("c6ae155"),
+      commit("33f692d"),
       {
         label: "/docs/public-api",
         href: "https://zolvaagent.app/docs/public-api",
@@ -891,7 +891,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "MCP server",
     body: "The same data as read-only tools at zolvaagent.app/mcp (five at launch, six since verify_agent on 2026-11-15), so Claude, Cursor and other AI clients can answer from live agent data. No key needed.",
     sources: [
-      commit("ff14d24"),
+      commit("a62d443"),
       { label: "/docs/mcp", href: "https://zolvaagent.app/docs/mcp" },
     ],
   },
@@ -902,8 +902,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Holder tiers and paying for AI with ZOLVA",
     body: "Built ahead of the token: holding ZOLVA unlocks higher limits and free AI reviews, with nothing to stake. AI credits can be paid by burning ZOLVA from your wallet, credited at +10%.",
     sources: [
-      commit("bf421ba"),
-      commit("b4304eb"),
+      commit("f0431e4"),
+      commit("085ff1f"),
       { label: "/docs/token", href: "https://zolvaagent.app/docs/token" },
     ],
   },
@@ -913,7 +913,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Site",
     title: "New logo, and look around before logging in",
     body: "The Z badge on a violet gradient replaces the old mark. Go to app now lets visitors browse the app before logging in.",
-    sources: [commit("6d4d4cc"), commit("ec74d07")],
+    sources: [commit("67dde45"), commit("adc6240")],
   },
   {
     id: "2026-11-03-spike-fade-the-first-strategy-that-shorts",
@@ -921,7 +921,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Spike fade: the first strategy that shorts",
     body: "When a price spikes far above its recent average, Spike fade shorts it and covers when it falls back. Paper only.",
-    sources: [commit("d5c66d9")],
+    sources: [commit("3d0fac0")],
   },
   {
     id: "2026-11-03-dip-hunter-many-markets-one-position",
@@ -929,7 +929,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Dip hunter: many markets, one position",
     body: "Dip hunter watches up to 20 markets and buys only the deepest dip, one position at a time. Lab · Dip Hunter runs it on 14 markets.",
-    sources: [commit("703c05f"), commit("32af195")],
+    sources: [commit("d122674"), commit("9b0f76f")],
   },
   {
     id: "2026-11-03-what-holds-up-in-a-falling-market",
@@ -937,7 +937,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Research",
     title: "What holds up in a falling market",
     body: "Rotation lost in every window we tested. Buying the deepest dip across all live markets stayed ahead of holding in the falling month. Short signals on stocks lost money; a spike fade on crypto was the one short that worked on BTC's history.",
-    sources: [commit("36ffd37"), commit("5108a9e"), commit("5270242")],
+    sources: [commit("775e828"), commit("a073b2b"), commit("20269c3")],
   },
   {
     id: "2026-10-31-first-live-fill",
@@ -946,8 +946,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "First live fill",
     body: "The first real money agent filled its first trade on chain (GME), from our own wallet. Every live trade links to its transaction.",
     sources: [
-      commit("dccb267"),
-      commit("a77ec87"),
+      commit("956a8cb"),
+      commit("b820a95"),
       { label: "/docs/verify", href: "https://zolvaagent.app/docs/verify" },
     ],
   },
@@ -957,7 +957,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Real money",
     title: "Fix: live value from what the agent holds",
     body: "A live agent's value briefly showed the cost of trades that never filled. It is now recorded from the cash and positions it really holds. Order errors keep the chain's reason, and never the node URL.",
-    sources: [commit("63c276c"), commit("898b5b7")],
+    sources: [commit("0c6f484"), commit("db31209")],
   },
   {
     id: "2026-10-29-the-code-is-public",
@@ -965,7 +965,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Site",
     title: "The code is public",
     body: "github.com/zolvaagent/zolva is public: the engine, the hourly runner and every strategy.",
-    sources: [commit("f81ae44")],
+    sources: [commit("3da19bb")],
   },
   {
     id: "2026-10-29-export-your-wallet-key",
@@ -973,7 +973,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Export your wallet key",
     body: "Email and Google accounts can export their wallet's private key through Privy's own window; Zolva never sees it. Wallets with a live signer can remove Zolva's signer, which pauses their live agents.",
-    sources: [commit("e61163b")],
+    sources: [commit("8295ec9")],
   },
   {
     id: "2026-10-28-first-real-swap-then-a-live-executor",
@@ -982,10 +982,10 @@ export const DEVLOG: DevlogEntry[] = [
     title: "First real swap, then a live executor",
     body: "A $2 USDG to NVDA swap on mainnet filled at the quote, signed under a wallet policy that refused a plain USDG transfer. The live executor followed the same day with a kill switch, a $100 cap per agent, $300 a day, 1% slippage and a 2% price check; an agent pauses itself after two failed orders. The first live agent runs on our own wallet.",
     sources: [
-      commit("a235806"),
-      commit("6180f1f"),
-      commit("b90c61b"),
-      commit("0ae1de2"),
+      commit("a286ae2"),
+      commit("071e486"),
+      commit("2ec485e"),
+      commit("ce933c3"),
     ],
   },
   {
@@ -995,9 +995,9 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Docs",
     body: "Ten docs pages, from Getting started to the glossary, with every number taken from the engine and the app. Writing them turned up four places where the app and the copy disagreed; those were fixed.",
     sources: [
-      commit("44340f6"),
-      commit("8012263"),
-      commit("d8c5e5f"),
+      commit("e9422ca"),
+      commit("1f1bc96"),
+      commit("fdfed15"),
       { label: "/docs", href: "https://zolvaagent.app/docs" },
     ],
   },
@@ -1007,7 +1007,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Site",
     title: "Dark mode",
     body: "A Light and Dark switch, saved per browser; a first visit follows your system.",
-    sources: [commit("dec18aa"), commit("1aa37bb")],
+    sources: [commit("a215c95"), commit("0a5a1fe")],
   },
   {
     id: "2026-10-24-eth-and-btc",
@@ -1015,7 +1015,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Markets",
     title: "ETH and BTC",
     body: "ETH and BTC are priced each hour from their USDG pools on Robinhood Chain, and a close is rejected if it is more than 2% from Chainlink at the same block. Five Lab agents run the classic strategies on both.",
-    sources: [commit("93c4a32"), commit("4d8b560")],
+    sources: [commit("8fd8bc7"), commit("5e0e9cf")],
   },
   {
     id: "2026-10-19-zolvaagent-app",
@@ -1023,7 +1023,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Site",
     title: "zolvaagent.app",
     body: "Zolva moved to its own domain.",
-    sources: [commit("819b444")],
+    sources: [commit("ec308ae")],
   },
   {
     id: "2026-10-16-ai-co-pilot",
@@ -1032,8 +1032,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "AI co-pilot",
     body: "Any agent can get an AI co-pilot. When the rules want to trade, the AI approves or passes, with a reason you can read; stop loss, take profit and max hold always run. Every account starts with $0.50 of free credits, and each agent has its own AI spending limit and end date.",
     sources: [
-      commit("a4530ce"),
-      commit("60be73a"),
+      commit("e2e3b3b"),
+      commit("b368948"),
       {
         label: "/docs/ai-copilot",
         href: "https://zolvaagent.app/docs/ai-copilot",
@@ -1046,7 +1046,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Studio",
     title: "Prompt mode",
     body: "Describe a strategy in plain words and the AI writes it as normal rules you can edit and backtest before launch. The Forge became the Studio.",
-    sources: [commit("ce6d5d1"), commit("d19f41a")],
+    sources: [commit("d7e4ee1"), commit("9156d33")],
   },
   {
     id: "2026-10-16-private-by-default-publish-when-you-want",
@@ -1054,7 +1054,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "Private by default, publish when you want",
     body: "New agents are private. Publishing puts an agent on the leaderboard and in the feeds; a private agent's page is a 404 for everyone but its owner.",
-    sources: [commit("92e0d6b")],
+    sources: [commit("3b7bee1")],
   },
   {
     id: "2026-10-15-zolva-goes-live",
@@ -1063,7 +1063,7 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Zolva goes live",
     body: "Paper trading agents for 20 stock tokens on Robinhood Chain. Build one in the Studio from a preset or your own rules, backtest it on the last 30 days with the same engine, then launch it; every agent decides once an hour and writes down why. Up to 5 running agents per account, a leaderboard, and house agents labelled by Zolva.",
     sources: [
-      commit("179baf9"),
+      commit("fae996e"),
       {
         label: "/docs/getting-started",
         href: "https://zolvaagent.app/docs/getting-started",
@@ -1077,8 +1077,8 @@ export const DEVLOG: DevlogEntry[] = [
     title: "Prices read straight from the chain",
     body: "Each hourly close is the token's USDG pool price at the last block before the hour ends, read for all tokens in one call. Missed hours heal themselves on the next run. All 20 tokens match Robinhood's official Stock Token list.",
     sources: [
-      commit("179baf9"),
-      commit("a979b78"),
+      commit("fae996e"),
+      commit("36d1bb5"),
       {
         label: "/docs/markets-and-prices",
         href: "https://zolvaagent.app/docs/markets-and-prices",
@@ -1091,7 +1091,7 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Markets",
     title: "Markets and Activity pages",
     body: "/markets lists every token with its price moves and a 7 day sparkline. /activity shows the last 48 hours hour by hour, every trade with the agent's own reason.",
-    sources: [commit("a979b78")],
+    sources: [commit("36d1bb5")],
   },
   {
     id: "2026-10-15-the-lab-and-an-honest-start",
@@ -1099,6 +1099,6 @@ export const DEVLOG: DevlogEntry[] = [
     area: "Agents",
     title: "The Lab, and an honest start",
     body: "Fifteen agents run by Zolva test the strategies side by side. At launch, every one of them had lost to simply holding in the last three 30 day backtests; we shipped anyway and kept the record public.",
-    sources: [commit("179baf9")],
+    sources: [commit("fae996e")],
   },
 ];

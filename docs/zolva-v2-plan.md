@@ -12,7 +12,7 @@ the backtest, failures published too. v2 turns that into the product.
 - [x] House agent with real money: Vol Trend Portfolio 2x live on Lighter since 2026-11-30, $500
 - [x] Position size doubled as an experiment (2026-12-08, sizing target 20% to 40%, now labelled Experiment)
 - [ ] House agent to $1,000 capital
-- [x] /agents redesign, list first (2026-11-23, df4899c)
+- [x] /agents redesign, list first (2026-11-23, 7e70caf)
 - [x] Backtest without logging in: the Studio asks for a login only at launch
 - [ ] Research upgrades, Phase 2: more markets, multi-speed trend, stocks + crypto (docs/research-roadmap.md)
 - [ ] 90 day review of the house agent (about 2026-02-28)
@@ -21,28 +21,28 @@ the backtest, failures published too. v2 turns that into the product.
 Any trading agent, Zolva's or an outside one, can get a verified record.
 
 1. Pre-registration on chain
-   - [x] Rules fingerprint (SHA-256 of the trading settings), recorded when an agent is made (2026-11-27, 20cc750)
+   - [x] Rules fingerprint (SHA-256 of the trading settings), recorded when an agent is made (2026-11-27, 925742f)
    - [x] Written on Robinhood Chain from a notary wallet that can only send value 0 to itself; 106 of 106 agents
-     (2026-12-07, e3bbbab)
-   - [x] New agents written as they are made; the hourly job retries a failed send (2026-12-08, 42381c0)
+     (2026-12-07, 9e16db9)
+   - [x] New agents written as they are made; the hourly job retries a failed send (2026-12-08, f9d1a83)
    - [x] Settings versions: every later change recorded by the database, hashed and written on chain
-     (2026-12-08, 1e2c3a4; first one: 5367c640 v2, tx 0x4555…0d32)
+     (2026-12-08, 5e2cb27; first one: 5367c640 v2, tx 0x4555…0d32)
    - [x] Trench agents: out of scope, reasons on /docs/methodology (owner, 2026-12-08, option 1)
 2. Live record check
    - [x] Paper replay: two published agents an hour in rotation, match or differs (2026-11-18)
    - [x] Real money replay: decisions and orders, every hour (2026-12-03)
-   - [x] Replays use the settings in force each hour (2026-12-08, 1e2c3a4)
-   - [x] Proof page lists the hours that differ, up to 20 (2026-12-08, 42381c0)
+   - [x] Replays use the settings in force each hour (2026-12-08, 5e2cb27)
+   - [x] Proof page lists the hours that differ, up to 20 (2026-12-08, f9d1a83)
 3. Badges with fixed meanings
-   - [x] Tested, Experiment, Verified live (2026-12-03, 6a45dca)
+   - [x] Tested, Experiment, Verified live (2026-12-03, 89ec73c)
 4. Proof page per agent
    - [x] Every agent: fingerprint and versions, badges, replay, record against holding, latest trades; backtest
-     and pause limit where Research stored one (2026-12-07, a8d361b)
-   - [x] Private agents say the replay covers published agents only (2026-12-08, 42381c0)
-   - [x] Paper and live twin on one page (backtest, paper, live side by side) (2026-12-08, 4b9b90f)
+     and pause limit where Research stored one (2026-12-07, 03ce737)
+   - [x] Private agents say the replay covers published agents only (2026-12-08, f9d1a83)
+   - [x] Paper and live twin on one page (backtest, paper, live side by side) (2026-12-08, 5fe1e85)
 5. Outside agents
    - [x] Pre-register rules: `preregister_rules` (API + MCP), hash on chain, public record; free beta, 50 a day
-     (2026-12-08, 4b9b90f)
+     (2026-12-08, 5fe1e85)
    - [ ] Trade feed from outside agents, replayed against their pre-registered rules
    - [ ] Verification fee over x402, ZOLVA discount (needs the owner's prices)
    - [ ] Build, after a first outside integrator asks for it
@@ -66,8 +66,8 @@ Any trading agent, Zolva's or an outside one, can get a verified record.
 - [ ] More markets as Research's portfolio grows (stocks, more perps)
 
 ## Integration (owner, 2026-12-08: make Zolva easy for other products to adopt)
-- [x] Pick a first integrator to build with: Oak (owner, 2026-12-10); recipe on our side, /docs/integrate/oak (8e4ddd2)
-- [x] Developer hub `/docs/integrate` (MCP, REST, pre-register) and an OpenAPI spec (2026-12-10, 8e4ddd2); embed comes with the card below
+- [x] Pick a first integrator to build with: Oak (owner, 2026-12-10); recipe on our side, /docs/integrate/oak (975b8fa)
+- [x] Developer hub `/docs/integrate` (MCP, REST, pre-register) and an OpenAPI spec (2026-12-10, 975b8fa); embed comes with the card below
 - [ ] Embeddable agent or proof card (measure database egress first)
 - [ ] Webhooks for trade events
 

@@ -656,7 +656,7 @@ Reading: not a candidate for real money. Its live result is one falling month.
 ## Trend filter round on alt perps: SOL, XRP, NEAR, ZEC (2026-11-14)
 
 Owner asked for more Lab crypto agents, on perps other than BTC and ETH. One strategy family, pre-registered
-(grid, split, costs and pass rule committed in `3e179e4` before the first run), `scripts/research-alt-trend.mts`,
+(grid, split, costs and pass rule committed in `6a3a7e5` before the first run), `scripts/research-alt-trend.mts`,
 read only. Binance spot hourly closes 2020-08 to now (HYPE and LIT are too young for a 6 year test).
 
 - Rules (128 per coin): long when price is above its N day average (N = 7, 50, 100, 200) by a buffer (0 or 3%),
@@ -692,7 +692,7 @@ together) before any agent could run it.
 
 Round 1 failed only on the drop limit, so round 2 changed one thing: position size from recent volatility
 (size = min(100%, 20% or 40% target / realised 30 day volatility), resized daily when more than 25% off, or at
-entry only). Same coins, split, costs and pass rule; pre-registered in `24145a9`,
+entry only). Same coins, split, costs and pass rule; pre-registered in `9fe2cb5`,
 `scripts/research-alt-volsize.mts`, read only. 256 rules per coin; 53 survive training; all 3 locked rules PASS.
 
 | Locked rule (long only, 20% volatility target, daily resize) | Coins passing | Worst drop | Test 2024 to now |
@@ -761,7 +761,7 @@ as the out-of-sample record (owner: no pause).
 
 ## Round 3: funding as an input (2026-11-14) — funding fixes the short side
 
-Pre-registered in `a908f64`, `scripts/research-alt-funding.mts`, read only. Base = round 2's two passing rules
+Pre-registered in `5a8e77e`, `scripts/research-alt-funding.mts`, read only. Base = round 2's two passing rules
 (50 day gate, and 72 hour breakout above a 7 day gate; 20% volatility target, daily resize, 15% stop), now with
 **real Binance perp funding** (every 8 hours, free) instead of the 10% a year guess. New inputs, from the 7 day
 average funding (annualised): a crowded-long cap (no long above 30% or 50%), and shorts below the gate either
@@ -793,7 +793,7 @@ Binance spot closes; six coins that survived; 24 rules on top of rounds 1 and 2 
 Engine need, beyond the approved spec: shorts in custom perps rules and a 7 day average funding indicator
 (the funding data is already stored per hour in candles.funding_rate).
 
-Engine check (2026-11-14, Development's branch feat/variant-c at `b660110`, real `simulate` with real Binance funding):
+Engine check (2026-11-14, Development's branch feat/variant-c at `dce3894`, real `simulate` with real Binance funding):
 **match**. Variant C, years 2021 to 2026 and worst drop: SOL +76 / -2 / +59 / +4 / +7 / +9, 21%; XRP +12 / +18 / -13 /
 +18 / -8 / +14, 29.8%; NEAR +31 / +14 / +53 / -2 / +1 / +37, 22%; ZEC +21 / +13 / -16 / +33 / +45 / +15, 25%;
 BTC 21%, ETH 20%. All within about 5 points of the research, entries within 1%. XRP's drop sits just under the
@@ -851,7 +851,7 @@ recurring-buy preset (cadence, number of buys, no sell rule), which custom rules
 ## Round 4: market-flow filters, CVD and open interest (2026-11-16)
 
 Owner asked if "market-flow triggers (CVD, OI, funding)" can be tested (Hyper-Alpha-Arena, via @RoundtableSpace).
-Funding was already in the base (round 3). Pre-registered in `6d09885`: `scripts/research-flow.mts`, data from
+Funding was already in the base (round 3). Pre-registered in `569c103`: `scripts/research-flow.mts`, data from
 `scripts/research-flow-data.py` (free: Binance spot klines for taker volume, Binance USDT-M daily metrics for open
 interest in coins). OI starts 2021-12 on the alts, so every rule is scored 2022 to now (pass = 4 of 5 years
 positive, drop under 30%, positive since 2024). Filters gate entries only: CVD7 (7 day net taker buying share)
@@ -937,7 +937,7 @@ stuck with no working stop because of two bugs (JSON number rounding of token am
 after RPC lag). Recommendation: stay paused, fix the bugs, and require a pre-registered rule plus a 2 week / 50 trade
 dry run that is positive after costs before any trench agent trades real money again. Details: notes folder
 trench-strategy-review.md; data: trench-lab-trades.csv and the trench_* tables.
-Update 2026-11-18: after Development's fixes (eeb5975, Lab 7e93ae8) the three stuck positions were sold (HYLIT -$1.80,
+Update 2026-11-18: after Development's fixes (80cee75, Lab 7e93ae8) the three stuck positions were sold (HYLIT -$1.80,
 HOLBRIC -$0.87, ROTHERA -$7.32 at -73%). Final record: 14 closed trades, 14 losses, -$26.02 realised; both bots stay
 paused for buys.
 

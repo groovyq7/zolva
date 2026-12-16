@@ -63,3 +63,5 @@ Msg 5:
 > later maybe a small recipe on our docs too, an agent using your MCP to fund itself and ours to pick a strategy. and the way back out to BTC/SOL
 Msg 6:
 > live is by application for now so we'd start small with the button. happy to chat here!
+
+- 2026-12-16: the owner sent v3 (6 short messages). Waiting for their reply.

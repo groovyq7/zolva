@@ -127,3 +127,12 @@ Reply (owner sends):
 - So the announcement and the delivery are both **Monday Dec 14**. Their side starts around 14:00–15:00 UTC (21:00–22:00 WIB). The Sunday-time question is no longer needed.
 - Short DM (owner sends):
 > Monday it is 🙌 Could you give us a quick ping when your side is live? We'll post right after and tag you. Video and text are ready on our end.
+
+## Status 2026-12-16
+- P177 was posted Dec 14. TensorGrid quoted it Dec 15 12:47 UTC ("Your agent can now test a trade before it risks a cent", 645 views) and replied with the on-chain proof. Their "Day 15" recap lists the Zolva backtest and scan as shipped. Upoch said its agent will try a Zolva backtest (P185).
+- Their next moves: wild card #4 on Thursday, about GPUs; a TensorGrid × Raeto integration (Raeto agents pay from one balance, so Zolva via TensorGrid may reach Raeto agents too); first job free ($1 credits, first 50 claims).
+- **On-chain payments to our x402 payTo** (USDG Transfer logs, read through our RPC):
+  - TensorGrid's wallet 0x29b471af…: 0.03 on Dec 9 (their test), 0.03 on Dec 11 08:04 (probably our video demo job), 0.02 on Dec 12 10:16 (scan).
+  - 0x0571571b…: 0.02 on Dec 11.
+  - 0x6051be8c…: 1 USDG on Dec 14, not an x402 price, source unknown.
+  - **No TensorGrid-routed payment since the Dec 14 announcement** (as of Dec 16).

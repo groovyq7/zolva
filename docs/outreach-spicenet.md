@@ -54,3 +54,4 @@ Reply (owner sends; short messages):
 > send the mockup over whenever it's ready, we'll take a look
 
 - 2026-12-17: the owner sent the next-step reply (repo link, the funding-step rule, "send the mockup"). Waiting for their mockup.
+- 2026-12-17 21:25: Spicenet: "oh awesome ill dive into that now". They are reading the repo; the mockup is next. No reply needed.

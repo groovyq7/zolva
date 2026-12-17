@@ -38,6 +38,14 @@ const commit = (hash: string) => ({
 
 export const DEVLOG: DevlogEntry[] = [
   {
+    id: "2026-12-17-market-view",
+    date: "2026-12-17",
+    area: "API & MCP",
+    title: "One call to see what the agents on a market are doing, and why",
+    body: "A new keyless MCP tool, get_market_view, and the matching endpoint /markets/{symbol}/view answer in one call what Zolva's agents do on a market: the price, then each active published agent trading it with its position and its newest hourly decision in its own words, plus counts. Before, that took get_market and then get_agent once per agent. Ask by token address, the safe way since same-name clone tokens exist, or by symbol. When fewer than 3 agents trade a market, the answer says so. It is statistics about virtual-dollar agents, never a recommendation.",
+    sources: [commit("d5422e9"), { label: "MCP docs", href: "/docs/mcp" }, { label: "Public API", href: "/docs/public-api#market-view" }],
+  },
+  {
     id: "2026-12-10-strategy-writer-orbio",
     date: "2026-12-10",
     area: "Studio",

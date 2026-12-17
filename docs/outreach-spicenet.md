@@ -55,3 +55,48 @@ Reply (owner sends; short messages):
 
 - 2026-12-17: the owner sent the next-step reply (repo link, the funding-step rule, "send the mockup"). Waiting for their mockup.
 - 2026-12-17 21:25: Spicenet: "oh awesome ill dive into that now". They are reading the repo; the mockup is next. No reply needed.
+
+## 2026-12-17 ~21:30 WIB (14:30 UTC): Spicenet's proposal and a 27s mockup video
+- "We can integrate directly into your existing Privy wallet setup, keeping your application process and trading permissions unchanged."
+- Users fund their Zolva wallet from other chains and receive USDG for trading plus ETH for gas, with no manual bridging.
+- They could also extend it to recurring buys, so a DCA plan is funded from assets held elsewhere.
+- "Since your code is public, we can start building your integration for you right now."
+
+### What their build would touch (code map)
+- `components/app/LiveSetup.tsx`: step 2 "Fund your wallet" is a plain line (send USDG + a little ETH to the address, then a balance and Refresh). Ready means `usdg >= 10` and `eth >= MIN_GAS_ETH` (0.00002). `useLiveWallet` holds the status (`/api/live/setup`) and the "Allow Zolva" signer step; the deposit belongs in the funding step only.
+- `components/app/RecurringBuy.tsx` (DCA in the swap card): uses `useLiveWallet`; its `dca__fund` lines say "Send USDG (and ETH for gas)". The DCA agent (`dcaHour` in `lib/engine/engine.ts`) buys from the Privy wallet through the signer. "Funding a DCA plan from elsewhere" can only mean a deposit widget here too, never a standing pull from another chain.
+- `components/ui/PrivyIsland.tsx`: Privy is set up for email and Google login only, with `supportedChains: [ROBINHOOD_CHAIN]`. The embedded wallet holds nothing on other chains, so the source is the user's own wallet on that chain and the destination is the Privy address. Changing the Privy config (adding chains, login methods, wallet creation) is a review flag.
+- `lib/live/onboard.ts` + `lib/live/contracts.ts` (`livePolicyRules`): a per-wallet Privy policy (only router approvals and Uniswap swaps of allowlisted tokens, paid back to the same wallet) and the spot cap from `live_settings`. `lib/live/applications.ts` is the application gate. None of this needs to change for a deposit.
+
+### Hard lines for their PR (and for the review brief)
+1. Deposits land only in the user's own Privy wallet on Robinhood Chain, as USDG plus a little ETH for gas. The destination is the logged-in user's address, never one their API returns.
+2. No change to the signer policy (`lib/live/onboard.ts`, `contracts.ts`), the spot cap, the application gate (`applications.ts`, `LiveApply`) or `lib/engine/`.
+3. No new approvals from the Zolva trading wallet to third-party contracts. The deposit is signed on the source chain from the user's own wallet; anything it needs is approved there, once, for that deposit.
+4. No server secrets in client code. If a key is needed, it goes through `lib/env.ts` on the server (a public client ID is fine).
+5. Frontend only. No new DB reads per page or per poll without egress numbers (Supabase egress took prod down on 2026-12-05). Polling balances after a deposit uses the chain or the existing `/api/live/setup`, at a sane rate.
+6. Every route fee and the expected USDG/ETH amounts are shown to the user before they confirm. No integrator fee to Zolva (owner's decision if that ever changes).
+7. No change to `PrivyIsland.tsx` config without a clear reason in the PR.
+8. Funding first. Recurring buys come later, after funding works.
+
+### Overlap with RAVN (internal only; never tell either partner about the other)
+RAVN (`docs/outreach-ravn.md`) is an outbound link for native BTC and SOL. Spicenet is an embedded deposit from EVM chains. Both can sit in the funding step; Development decides the UI.
+
+### Reply (owner sends; short messages, one per block)
+> thanks for the mockup, looks great! yes, go ahead 🙌
+
+> let's start with funding only. recurring buys can come after, once funding works well
+
+> could you send it as a PR on github.com/zolvaagent/zolva? it sits right where users' money moves, so we review and test everything on our side before anything ships
+
+> a few things that need to stay true:
+> - deposits land only in the user's own Zolva wallet on Robinhood Chain, as USDG plus a bit of ETH for gas
+> - no changes to our signer setup, limits, application step or trading engine
+> - no new token approvals from the Zolva wallet
+> - frontend only: no secret keys in client code, no new calls to our backend or database
+> - any route fee shown to the user before they confirm
+
+> if anything on our side is unclear while you build, just ask here 🙏
+
+Not promised: a launch date or a campaign date. Campaign terms (points, Portal, dates) still need the owner's yes, and must not promise rewards for using Zolva or holding ZOLVA (closed to US persons, live by application).
+
+Next: when their PR lands, write the review brief for Development (`local_ea3c0b41-2621-47f8-ba93-eebf38c35d16`) from the hard lines above and send it only after the owner says yes. Never merge, push or deploy from this thread.

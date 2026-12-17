@@ -52,3 +52,5 @@ Reply (owner sends; short messages):
 > our code is public if it helps: github.com/zolvaagent/zolva. the funding step is in components/app/LiveSetup.tsx
 > the one thing that has to stay true: the deposit lands as USDG (plus a bit of ETH for gas) in the user's own wallet on Robinhood Chain
 > send the mockup over whenever it's ready, we'll take a look
+
+- 2026-12-17: the owner sent the next-step reply (repo link, the funding-step rule, "send the mockup"). Waiting for their mockup.

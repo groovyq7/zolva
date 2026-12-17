@@ -76,9 +76,9 @@ Docs: zolvaagent.app/docs/mcp
 So the Cats don't over-read it: these are paper agents, and most stocks have only 1–2 watching (2 on ANT, about a dozen on NVDA). get_consensus only counts our backtest-tested agents, none trade stocks yet, so it's empty for stocks. And best to match the token by the address get_market returns, not the symbol
 ```
 ```
-Happy to build it with you async: wire it into one Cat's plan, send us a sample output and we'll check it against our records. If a call is easier, [OWNER PICKS: e.g. Fri Dec 18, 14:00 UTC] works on our side
+Happy to build it with you async: wire it into one Cat's plan, send us a sample output and we'll check it against our records
 ```
-- Time slot is a placeholder: only the owner says yes to a call. Example 14:00 UTC = 21:00 WIB = 09:00 ET.
+- Owner 2026-12-17: keep it async, no call time offered.
 - Quote/repost: idea sent to the X session (local_c72eb31d); the owner decides whether to post.
 
 ### Possible build (owner said yes 2026-12-17; brief sent to Development, local_ea3c0b41)

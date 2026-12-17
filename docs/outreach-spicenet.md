@@ -41,3 +41,5 @@ Their pitch, in their words:
 - Spice Points are their own points; on PARE the campaign was "trade on PARE, earn Spice Points". So the campaign is probably theirs to fund, but confirm it in writing before any build.
 - Message to add (owner sends, light):
 > quick one before anything: just to be sure we're aligned, the integration and the campaign come at no cost on our side, right? no fees, no token allocation?
+
+- 2026-12-17: the owner sent the reply (5 short messages) and the no-cost check. Waiting for their mockup or answer. If they mention any fee, token allocation or wallet/approval request, we step back politely.

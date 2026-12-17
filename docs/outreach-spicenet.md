@@ -100,3 +100,26 @@ RAVN (`docs/outreach-ravn.md`) is an outbound link for native BTC and SOL. Spice
 Not promised: a launch date or a campaign date. Campaign terms (points, Portal, dates) still need the owner's yes, and must not promise rewards for using Zolva or holding ZOLVA (closed to US persons, live by application).
 
 Next: when their PR lands, write the review brief for Development (`local_ea3c0b41-2621-47f8-ba93-eebf38c35d16`) from the hard lines above and send it only after the owner says yes. Never merge, push or deploy from this thread.
+
+## Track record deep check (2026-12-17, owner asked: why would a 70K gold-check account come to us first?)
+Sources: X API (their timeline, third-party posts, PARE's posts), web search (TokenPost, dealroom, avoid.net, spicenet.io).
+
+**Real company, no incidents found**
+- Account created 2024-07-26, formerly @spicenetio (old links still say spicenetio). Founders per avoid.net: Karthik Pariti and Matthew McConnell (@Peprika_Inferno, "Matt | Spicenet"; he met PARE). Kingston, Canada plus a Bengaluru team, founded 2023.
+- Funding: seed of about $3M (Dec 2024, Hack VC + Magnus Capital; sources disagree, $3M vs $3.4M), then a $5M Series A on 2026-10-27 led by dao5 with Babylon and Accomplice/Astrarizon. Total about $8M.
+- Audits: Pashov (Spice Flow Rust settlement code, 2026-04) and Hashlock (2025-11). No hacks, exploits, regulatory actions or scam reports found. The avoid.net page is an AI-written summary, last updated 2026-12-01; useful as a pointer, not proof.
+- The gold check is X's paid Verified Organizations badge. It proves they pay X, not that they are trustworthy.
+
+**Why they approach small apps first: they are farming integrations before their token**
+- They have no token yet. $SPICE TGE was expected Q3 2026, slipped, and is now "Q1 2027". In Oct 2026 they publicly acknowledged the missed date. The Series A post says the money is for Spice Edge, the SPICE token and liquidity.
+- The "200K+ Portal participants" (PARE said about 350K wallets) are mostly airdrop farmers. Dozens of airdrop-guide accounts (EN, CN, VI) post "Spicenet airdrop, free, farm Spice Points" with referral links.
+- Each new integration becomes a Portal campaign. Satsuma (2026-11-04 to 11-11): "do 3 actions of $5+ through Spice Flow, earn Spice Points". PARE (Sept 2026): "trade on PARE, earn Spice Points". PARE was a two-week-old account with about 5K followers when it signed on. So approaching small new Robinhood Chain apps is their normal business development, not something special about us.
+- Engagement looks campaign-driven. Likes sit at 220–300 on almost every post, whether it got 22K or 100K views. Announcement posts get unusually many replies (108–146), which is typical for points tasks.
+- "Spice Flow crossed $20M volume" (Dec 11) likely includes a lot of points-incentivised volume. TokenPost earlier reported only about $160K in beta volume.
+- Spice Stocks, their own app, trades tokenized stocks with leverage, the same users we want. That's a small overlap, not a blocker.
+
+**What this means for Zolva**
+- Safe to keep going: there's no cost to us (confirmed in writing), the company is real and audited, and the money stays in the user's own wallet under our hard lines.
+- What they get: an integration count and campaign volume before their TGE. What we get: free deposit code and reach. That's a fair trade if we control it.
+- Risk is the campaign, not the code. A "do 3 actions of $5" campaign brings farmers: they'd spam the live application (closed to US persons) and leave after the points. If a campaign happens, it should be paper-trading tasks (create or follow an agent), never "deposit or trade real money for points". Live access stays by application. The owner decides the terms.
+- Their PR still gets the full review. Their incentive is to ship fast for the campaign; ours is to protect the money path. No date pressure.

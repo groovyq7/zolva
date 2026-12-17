@@ -81,7 +81,7 @@ If yours uses the start of the hour in UTC too, the rows match 1:1. For funding,
 ```
 Small heads-up from a first look with Lighter's public candles: the two stay really close, within about 0.2% every hour, weekends included. So the fun part might be how tight they stay while Nasdaq is closed. Curious what your numbers show!
 ```
-Note: X DMs can't attach a CSV. Our file needs a link (for example a secret gist from the zolvaagent GitHub account, or Google Drive). The owner picks.
+Note: X DMs can't attach a CSV. Owner chose a Google Drive link (2026-12-17): upload `data/stockpit/nvda-token-hourly-2026-11-16_2026-12-15.csv` from a Zolva-brand Google account (a shared Drive file shows its owner's name and email), set it to "Anyone with the link: Viewer", and paste the link after the second message.
 
 ### Idea 2 (NVDA/TSLA research paper agents)
 They said yes. It's Development's call (session zolva-dev) and needs the owner's yes. Not started. Our November stock perps research failed the gate (see above); say so if they ask.

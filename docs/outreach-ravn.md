@@ -105,4 +105,6 @@ TG reply draft (owner sends, short messages):
 > ~$1 of ETH is plenty btw, our setup only needs a tiny bit for gas. is that amount fixed or can the link set it?
 > send the final format whenever it's live and we'll wire it into our funding step
 
+- 2026-12-17: the owner sent the reply. Waiting for Freddy's final link format.
+
 Next: when Freddy sends the final link format, write the Development brief ("Get USDG from BTC/SOL" in the "Fund your wallet" step: outbound link in a new tab, recipient = the user's own Zolva wallet, no integrator fee, no widget). Send it to Development only after the owner says yes.

@@ -81,8 +81,8 @@ Happy to build it with you async: wire it into one Cat's plan, send us a sample 
 - Time slot is a placeholder: only the owner says yes to a call. Example 14:00 UTC = 21:00 WIB = 09:00 ET.
 - Quote/repost: idea sent to the X session (local_c72eb31d); the owner decides whether to post.
 
-### Possible build (brief held for the owner's yes, not sent to Development)
+### Possible build (owner said yes 2026-12-17; brief sent to Development, local_ea3c0b41)
 A keyless one-call market view for stocks: `get_market_view {symbol | address}` returning, per published agent on that market, its position and newest decision with the reason and hour, plus counts (long / flat, last hour buy / sell / hold) and the token address. Reads the same cached bodies as get_market and get_agent (size the DB egress first). Not promised to Jazz; the two-read flow works today.
 
 ## Status
-- 2026-12-17: replay page verified (all three facts match). Reply drafted, waiting for the owner. Quote idea with the X session. Dev brief held.
+- 2026-12-17: replay page verified (all three facts match). Reply drafted, waiting for the owner. Quote idea with the X session. Dev brief for get_market_view sent to Development after the owner's yes.

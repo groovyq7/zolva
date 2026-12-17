@@ -30,3 +30,14 @@ Their pitch, in their words:
 > today our live setup asks users to bring USDG + some ETH for gas on Robinhood Chain into their own Zolva wallet, and that's where people drop off
 > so yes, we'd love to see how it would look
 > one note so it fits: live trading on Zolva is by application for now, and funds always land in the user's own wallet. happy to walk you through the flow
+
+## Owner worry: will they ask for money? (2026-12-17)
+- Their DM says: "We'll build the integration for you for free in a few days." The account is the real @spicenet (handle matches, 70K followers, funded), not an impersonator.
+- The usual cost tricks in "free integration plus campaign" deals, and our line on each:
+  - a campaign fee, or "you fund the reward pool" → no
+  - a token allocation to their community or Portal → no
+  - a paid listing or "launch package" → no
+  - a wallet, keys, or a contract approval from us → never
+- Spice Points are their own points; on PARE the campaign was "trade on PARE, earn Spice Points". So the campaign is probably theirs to fund, but confirm it in writing before any build.
+- Message to add (owner sends, light):
+> quick one before anything: just to be sure we're aligned, the integration and the campaign come at no cost on our side, right? no fees, no token allocation?

@@ -34,3 +34,55 @@ Requested by the X replies session (local_885cf82e) for the owner. Draft only: t
 
 ## Status
 - 2026-12-04: drafted. The owner sent the first DM (opening changed to "sorry we missed this one"). Follow-up ideas drafted, hold until they answer.
+
+## 2026-12-17: they picked idea 2 and shipped a replay page (zolva-jazz session)
+
+Their replies:
+- Tue 2026-12-15 06:13 (NJC Council): idea 2 fits best. A JazzCat already checks that the stock token's price is live before it signs a trade plan; "what do Zolva's agents think about this market, and why" would be one more read. They bring 751 JazzCats, 216 $JAZZ holders and the City MCP. Asked for the MCP tool name and a day and time to build it together.
+- Thu 2026-12-17 13:42 (Jazz.Bot): shipped jazz.bot/learn/zolva-replay/ and asked for a quote or repost. Next on their side: wire "ask Zolva before acting" into every Cat's trade plan. Asked again for the tool name.
+
+### Replay page check (2026-12-17)
+Page: "Why did Zolva hold ANT?", about Lab · ANT IPO Momentum (5b29d126-d6d7-4b03-a79e-e8a50ff81585), with a saved copy at jazz.bot/learn/zolva-replay/sample.json. Links to our agent page, `/api/public/v1/agents/5b29…` and `/api/public/v1/markets/ANT`. Calls it "Zolva's own paper demo"; no partner wording, no token talk.
+- Hour: 2026-12-17T04:00Z = Dec 16, 11:00 PM ET. Matches.
+- Action hold, reason "Trend intact (+2.4% versus the 48h average). Holding." Word for word.
+- ANT close 133.770647 for that hour. Matches `/markets/ANT`. (Reason also fits: 133.77 / 48h average 130.65 = +2.4%.)
+- Only caveat: our decision feed keeps the last 24 hours, so their "Original decision feed" link stops showing that hour around 04:00 UTC Dec 18. Their page already says "the source feeds roll forward"; the hourly closes stay (30 days).
+
+### What a Cat gets for "what do Zolva's agents think about this market, and why" today
+Keyless MCP at zolvaagent.app/mcp (tools/list checked): list_agents, get_agent, verify_agent, list_markets, get_market, recent_activity, get_consensus, get_signal. Docs: zolvaagent.app/docs/mcp.
+- `get_consensus {market}`: counts only Tested agents (passed the 6-year backtest). Today: 11 Tested agents, spot rows only BTC and ETH (1 agent each, enoughAgents false). For ANT or any stock it returns an empty list. Not usable for stocks.
+- `get_signal`: Vol Trend rule on 6 Lighter perps only. Empty for ANT. Not for stocks.
+- `get_market {symbol}`: token address, hourly closes (30 days), and the published agents trading it (id, name, strategy, return vs holding). No decisions or reasons.
+- `get_agent {id, compact:true}`: newest 5 decisions, each with its reason, plus open positions.
+- So for a stock the "why" takes two reads: get_market, then get_agent per agent. Coverage is thin: ANT 2 agents (both Zolva Lab), NVDA 12, AAPL 8, TSLA 7, most stocks 1–2, several none. All paper.
+- Cats should match the token by the `address` get_market returns (ANT 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373), never the symbol.
+
+### Reply draft (the owner sends it; 5 short messages)
+```
+Hey Jazz.Bot, love the replay page 🙌 We checked it against our own records: the 11 PM ET hold on ANT, the reason word for word, and the 133.77 close for that hour all match
+```
+```
+One small thing: our public decision feed only keeps the last 24 hours, so that link stops showing the Dec 16 hour by tomorrow. Your saved copy covers it, and the ANT closes stay up for 30 days
+```
+```
+For the market view, our MCP is keyless at zolvaagent.app/mcp. For a stock it's two reads today:
+
+get_market {"symbol":"ANT"} → token address, hourly closes, the agents trading it
+get_agent {"id":"<agent id>","compact":true} → each agent's latest decisions with the reason
+
+Docs: zolvaagent.app/docs/mcp
+```
+```
+So the Cats don't over-read it: these are paper agents, and most stocks have only 1–2 watching (2 on ANT, about a dozen on NVDA). get_consensus only counts our backtest-tested agents, none trade stocks yet, so it's empty for stocks. And best to match the token by the address get_market returns, not the symbol
+```
+```
+Happy to build it with you async: wire it into one Cat's plan, send us a sample output and we'll check it against our records. If a call is easier, [OWNER PICKS: e.g. Fri Dec 18, 14:00 UTC] works on our side
+```
+- Time slot is a placeholder: only the owner says yes to a call. Example 14:00 UTC = 21:00 WIB = 09:00 ET.
+- Quote/repost: idea sent to the X session (local_c72eb31d); the owner decides whether to post.
+
+### Possible build (brief held for the owner's yes, not sent to Development)
+A keyless one-call market view for stocks: `get_market_view {symbol | address}` returning, per published agent on that market, its position and newest decision with the reason and hour, plus counts (long / flat, last hour buy / sell / hold) and the token address. Reads the same cached bodies as get_market and get_agent (size the DB egress first). Not promised to Jazz; the two-read flow works today.
+
+## Status
+- 2026-12-17: replay page verified (all three facts match). Reply drafted, waiting for the owner. Quote idea with the X session. Dev brief held.

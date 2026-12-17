@@ -43,3 +43,12 @@ Their pitch, in their words:
 > quick one before anything: just to be sure we're aligned, the integration and the campaign come at no cost on our side, right? no fees, no token allocation?
 
 - 2026-12-17: the owner sent the reply (5 short messages) and the no-cost check. Waiting for their mockup or answer. If they mention any fee, token allocation or wallet/approval request, we step back politely.
+
+## 2026-12-17 21:14: Spicenet answered the cost check: "correct, yes!"
+No fees, no token allocation, in writing. Next step is to see their mockup. Our code is public, so they can see the funding step themselves.
+
+Reply (owner sends; short messages):
+> perfect, thank you! 🙌
+> our code is public if it helps: github.com/zolvaagent/zolva. the funding step is in components/app/LiveSetup.tsx
+> the one thing that has to stay true: the deposit lands as USDG (plus a bit of ETH for gas) in the user's own wallet on Robinhood Chain
+> send the mockup over whenever it's ready, we'll take a look

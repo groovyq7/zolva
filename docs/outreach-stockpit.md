@@ -54,7 +54,7 @@ Ideas:
 - Lighter candles use the same convention (`t` = start of the hour, `c` = last trade in the hour), so the rows match one to one.
 
 ### Our own copy of the perp (independent of their file)
-Lighter public API `mainnet.zklighter.elliot.ai/api/v1`, NVDA = market 110 (TSLA = 112). Note that `api.rh.lighter.xyz`, which our `lighter-history.mts` uses, answers "invalid market index" for 110. Both candles and funding are complete for 720 of 720 hours. Script and output are in the session scratchpad (`lighter/gap.py`, `nvda-perp-lighter-hourly.csv`). Re-run it when their file arrives.
+Lighter public API `mainnet.zklighter.elliot.ai/api/v1`, NVDA = market 110 (TSLA = 112). Note that `api.rh.lighter.xyz`, which our `lighter-history.mts` uses, answers "invalid market index" for 110. Both candles and funding are complete for 720 of 720 hours. Script and output: `gap.py` and `nvda-perp-lighter-hourly.csv` in the outreach sessions' shared notes folder (`side-session-notes/local_c62adb97…/stockpit/`). Re-run it when their file arrives.
 
 ### First look (preliminary, our data only; not to post until both sides agree)
 Method: gap = (token close − perp close) / perp close at the same hour start. US session = the hour bar closes between 14:30 and 21:00 UTC, Mon–Fri (Thanksgiving, 26 Nov, is closed; 27 Nov closes at 18:00 UTC).

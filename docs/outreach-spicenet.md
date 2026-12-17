@@ -1,0 +1,32 @@
+# Spicenet (@spicenet)
+
+## Inbound DM (2026-12-16, 20:55)
+Their pitch, in their words:
+- "We can make Zolva Agent multichain so users can deposit with any token across 9 chains through a seamless UX in your frontend."
+- No fragmentation, no redeploys, no manual bridging.
+- "We'll build the integration for you for free in a few days."
+- An incentive campaign "for every new integration to introduce the app to our 200k+ Portal participants".
+- "Open to seeing how it would look?"
+
+## Research (2026-12-17)
+- This is the real @spicenet: since 2024, 70K followers, $5M Series A (Oct 2026) led by DAO5 with Babylon and Accomplice.
+- Products:
+  - Spice Stocks: tokenized stock spot through Aero, leverage through Veranta, earn through Superform.
+  - Spice Flow: chain-abstracted deposits, past $20M volume on Dec 11.
+- Engagement is high: 20–57K views on market listing posts.
+- **Already live on Robinhood Chain:** Spice Flow on PARE (@PareStocks), from Sept 2026. Users trade on PARE from Ethereum, Arbitrum, Base, Polygon, BNB, Monad, Citrea or Robinhood with no gas, no bridging and no network switching. PARE was their second mainnet integration, followed by a "trade on PARE, earn Spice Points" campaign.
+- Fit:
+  - Our live funding step needs USDG plus ETH gas on Robinhood Chain in the user's own wallet. Spice Flow solves that inside our frontend, gasless, from EVM chains.
+  - It complements RAVN: RAVN covers native BTC and SOL by link-out, Spice Flow covers embedded EVM deposits. No need to choose yet.
+- Cautions:
+  - Their code would sit in our money path. Development reviews every line, and funds must land only in the user's own wallet.
+  - Live is by application. A points campaign brings farmers, and Zolva is closed to US persons. Any campaign terms need the owner's yes; never promise rewards to holders.
+  - Spice Stocks also trades tokenized stocks, so there's a little overlap, but they're a brokerage, not agents.
+- Verdict: yes, see how it would look. It's free, and they have a proven Robinhood Chain integration.
+
+## Reply (owner sends; accept first; short messages)
+> hey Spicenet team, thanks for reaching out! 🌶️
+> saw Spice Flow live on PARE on Robinhood Chain, that's pretty much the exact problem we have
+> today our live setup asks users to bring USDG + some ETH for gas on Robinhood Chain into their own Zolva wallet, and that's where people drop off
+> so yes, we'd love to see how it would look
+> one note so it fits: live trading on Zolva is by application for now, and funds always land in the user's own wallet. happy to walk you through the flow

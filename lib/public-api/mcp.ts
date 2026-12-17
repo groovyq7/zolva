@@ -7,7 +7,7 @@ import { PREMIUM_ENDPOINTS } from "@/lib/x402/catalog";
 import { microToUsd, PREMIUM_SCOPE, runWithCredits, type CreditsLedger } from "@/lib/x402/credits";
 
 import type { ActionDeps } from "./actions";
-import { activityBody, agentBody, agentsBody, consensusAnswer, consensusBody, marketBody, marketsBody, TTL, verifyBody } from "./data";
+import { activityBody, agentBody, agentsBody, consensusAnswer, consensusBody, marketBody, marketsBody, marketViewBody, TTL, verifyBody } from "./data";
 import { compactAgentBody } from "./compact";
 import { DISCLAIMER } from "./format";
 import { cachedBody } from "./http";
@@ -124,6 +124,16 @@ export function createMcpServer(keyed?: { caller: ApiCaller; deps: ActionDeps; c
     async ({ symbol }) => {
       const body = await cachedBody(`markets/${symbol.toUpperCase()}`, TTL.markets, () => marketBody(symbol));
       return body ? json(body) : notFound(`Zolva has no market called ${symbol}. Use list_markets for the symbols.`);
+    },
+  );
+
+  server.registerTool(
+    "get_market_view",
+    { ...READ_TOOLS.get_market_view, annotations: READ_ONLY },
+    async ({ address, symbol }) => {
+      if (!address && !symbol) return notFound("Give a token address or a market symbol.");
+      const body = await marketViewBody({ address, symbol });
+      return body ? json(body) : notFound(`Zolva has no market matching ${[address, symbol].filter(Boolean).join(" and ")}. Use list_markets for the symbols and token addresses.`);
     },
   );
 

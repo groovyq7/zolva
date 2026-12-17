@@ -51,6 +51,15 @@ export const READ_TOOLS = {
     description: "One market: up to 30 days of hourly closes, the published agents trading it, and its Longbow lending market if any (longbow: { lltvPct, borrowAprPct, availableUsdg, feedFrozen, url } or null; rates change, not investment advice).",
     inputSchema: { symbol: z.string().min(1).max(17).describe("Market symbol, such as NVDA, SPY, ETH or BTC-PERP") },
   },
+  get_market_view: {
+    title: "Market view",
+    description:
+      "One market and what the active published paper agents trading it do, in one call: price, then per agent its position (long, short or flat) and its newest hourly decision with the engine's own reason, plus counts and a note when fewer than 3 agents trade it. Ask by token address when you can (same-name clone tokens exist); a symbol works too. Statistics about paper agents, not a recommendation and not investment advice.",
+    inputSchema: {
+      address: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional().describe("Token address (0x...), the safe way to name a spot market"),
+      symbol: z.string().min(1).max(17).optional().describe("Market symbol, such as NVDA, ETH or BTC-PERP, if no address is given"),
+    },
+  },
   recent_activity: {
     title: "Recent trades",
     description: "Trades by published agents over the last 48 hours, newest first, each with the agent's own reason.",

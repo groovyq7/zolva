@@ -8,12 +8,16 @@ import { loadChainSources } from "@/lib/data/chain-sources";
 import { loadReplayBundle } from "@/lib/data/verify";
 import { loadVerifyBadge, saveVerifyStatus } from "@/lib/data/verify-status";
 import { getLongbowListings } from "@/lib/longbow";
+import { isTested, type TestedInput } from "@/lib/agents/tested";
+import { isMarketHours } from "@/lib/format";
+import type { Decision } from "@/lib/engine/engine.ts";
 import { db } from "@/lib/supabase";
 
 import { buildConsensus, consensusNote, MIN_CONSENSUS_AGENTS, type ConsensusAgent } from "./consensus";
 import { cachedBody } from "./http";
 import { TTL } from "./limits";
-import { DISCLAIMER, isPublicAgent, publicAgent, publicAgentDetail, publicMarket, publicMarketDetail, publicTrade } from "./format";
+import { DISCLAIMER, isPublicAgent, publicAgent, publicAgentDetail, publicMarket, publicMarketDetail, publicTrade, type PublicAgent } from "./format";
+import { buildMarketView, findViewMarket, type ViewSource } from "./market-view";
 
 /**
  * The public API's five bodies, loaded from Supabase and shaped by format.ts. The REST
@@ -201,4 +205,84 @@ export async function activityBody() {
   const published = new Set(agents.map((agent) => agent.id));
   const trades = activity.trades.filter((trade) => published.has(trade.agentId)).sort((a, b) => b.ts - a.ts);
   return { trades: trades.map(publicTrade), hours: ACTIVITY_HOURS, disclaimer: DISCLAIMER };
+}
+
+/**
+ * get_market_view: what the active published paper agents do on one market, and why. Reads, all from the edge
+ * cache: the agent list (shared with list_agents, TTL.agents), then the market list and the view source, both
+ * keyed by the newest run hour. Measured 2026-12-17 with 60 active agents: the view source reads about 87 KB on a
+ * miss (positions 7 KB, newest runs 51 KB, custom agents' params 29 KB), once an hour per colo. null when Zolva
+ * has no such market.
+ */
+export async function marketViewBody(query: { symbol?: string; address?: string }) {
+  const list = (await cachedBody("agents", TTL.agents, agentsBody))?.agents ?? [];
+  const active = list.filter((agent) => agent.status === "active");
+  const newest = active.reduce<string | null>((latest, agent) => (agent.lastRunAt && (!latest || agent.lastRunAt > latest) ? agent.lastRunAt : latest), null);
+  // Prices and decisions change once an hour, in the tick: both are kept per newest run hour, so a new tick is a
+  // new key and a busy caller costs one read of each an hour per colo instead of one a minute.
+  const hour = newest ?? "none";
+  const markets = await cachedBody(`market-view/markets/${hour}`, TTL.marketView, marketsBody);
+  const market = markets ? findViewMarket(markets.markets, query) : null;
+  if (!markets || !market) return null;
+  const source = await cachedBody(`market-view/${hour}`, TTL.marketView, () => marketViewSource(active, newest));
+  const { symbol, name, address, venue, assetClass, priceUsd, url } = market;
+  // usMarketOpen is worked out now: the US open (9:30 New York) falls inside an hour, so the cached one can be late.
+  return buildMarketView(source, { symbol, name, address, venue, assetClass, priceUsd, url }, { asOf: markets.asOf, usMarketOpen: isMarketHours(Date.now() / 1000), disclaimer: DISCLAIMER });
+}
+
+/**
+ * Positions and each agent's newest decisions for every active published paper agent, read once: positions,
+ * the runs at each agent's own newest hour (decisions trimmed to action and reason), and the params of custom
+ * agents (only those can be Tested, lib/agents/tested.ts).
+ */
+async function marketViewSource(agents: PublicAgent[], newest: string | null): Promise<ViewSource> {
+  const client = db();
+  const ids = agents.map((agent) => agent.id);
+  const times = [...new Set(agents.map((agent) => agent.lastRunAt).filter((ts): ts is string => ts !== null))];
+  const customIds = agents.filter((agent) => agent.strategy === "custom").map((agent) => agent.id);
+  const empty = Promise.resolve({ data: [], error: null });
+  const [positions, runs, params] = await Promise.all([
+    ids.length ? client.from("positions").select("agent_id, token_address, side").in("agent_id", ids) : empty,
+    ids.length && times.length ? client.from("agent_runs").select("agent_id, ts, decisions").in("agent_id", ids).in("ts", times) : empty,
+    customIds.length ? client.from("agents").select("id, params").in("id", customIds) : empty,
+  ]);
+  for (const result of [positions, runs, params]) if (result.error) throw new Error(`Loading the market view failed: ${result.error.message}`);
+
+  const positionsOf = new Map<string, Record<string, "long" | "short">>();
+  for (const row of (positions.data ?? []) as { agent_id: string; token_address: string; side: string }[]) {
+    const held = positionsOf.get(row.agent_id) ?? {};
+    held[row.token_address.toLowerCase()] = row.side === "short" ? "short" : "long";
+    positionsOf.set(row.agent_id, held);
+  }
+  const lastRunOf = new Map(agents.map((agent) => [agent.id, agent.lastRunAt === null ? null : Date.parse(agent.lastRunAt)]));
+  const latestOf = new Map<string, ViewSource["agents"][number]["latest"]>();
+  for (const run of (runs.data ?? []) as { agent_id: string; ts: string; decisions: Decision[] | null }[]) {
+    // in(ts) matches any agent's newest hour; keep only the run at this agent's own newest hour.
+    if (lastRunOf.get(run.agent_id) !== Date.parse(run.ts)) continue;
+    const latest: ViewSource["agents"][number]["latest"] = {};
+    for (const decision of run.decisions ?? []) latest[decision.token.toLowerCase()] = { action: decision.action, reasoning: decision.reasoning ?? "" };
+    latestOf.set(run.agent_id, latest);
+  }
+  const paramsOf = new Map(((params.data ?? []) as { id: string; params: TestedInput["params"] }[]).map((row) => [row.id, row.params]));
+
+  return {
+    agents: agents.map((agent) => {
+      const agentParams = paramsOf.get(agent.id);
+      return {
+        id: agent.id,
+        name: agent.name,
+        strategy: agent.strategy,
+        strategyName: agent.strategyName,
+        byZolva: agent.byZolva,
+        tested: agentParams !== undefined && isTested({ strategy: agent.strategy, venue: agent.venue, symbols: agent.markets, params: agentParams }),
+        venue: agent.venue,
+        markets: agent.markets,
+        lastRunAt: agent.lastRunAt,
+        url: agent.url,
+        positions: positionsOf.get(agent.id) ?? {},
+        latest: latestOf.get(agent.id) ?? {},
+      };
+    }),
+    asOf: newest,
+  };
 }

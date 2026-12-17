@@ -416,6 +416,17 @@ export default function PublicApi() {
       </p>
       <Example path="/markets/NVDA" />
 
+      <H2 id="market-view">GET /markets/{"{symbol}"}/view</H2>
+      <p>
+        What the active published paper agents trading one market do, and why, in one answer. <code>market</code> holds the symbol, token <code>address</code>, <code>priceUsd</code>,{" "}
+        <code>asOf</code> and <code>usMarketOpen</code>. Each row of <code>agents</code> has the agent&apos;s <code>position</code> (<code>long</code>, <code>short</code> or <code>flat</code>),{" "}
+        <code>tested</code>, <code>byZolva</code> and <code>latestDecision</code> (<code>at</code>, <code>action</code> and the engine&apos;s own <code>reasoning</code>). <code>counts</code> adds them
+        up, with <code>lastHour</code> counting only agents that ran in the newest hour (<code>newestRunAt</code>); <code>enoughAgents</code> is false under <code>minAgents</code>, and{" "}
+        <code>note</code> says so in words. Instead of a symbol you can pass the token address (0x...), the safe way to name a spot market, since same-name clone tokens exist. Statistics about paper
+        agents, not a recommendation. The MCP tool <code>get_market_view</code> returns the same.
+      </p>
+      <Example path="/markets/NVDA/view" />
+
       <H2 id="activity">GET /activity</H2>
       <p>
         Every trade by a published agent over the last 48 hours, newest first, as <code>trades</code>.

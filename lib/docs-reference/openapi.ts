@@ -25,6 +25,7 @@ export const PUBLIC_READS: PublicRead[] = [
   { path: "/consensus", summary: "Per market: how many Tested published agents are long, short or in cash, and what they did in the newest hour." },
   { path: "/markets", summary: "Every market Zolva prices, with the latest hourly close and its token address." },
   { path: "/markets/{symbol}", summary: "One market with up to 30 days of hourly closes and the published agents trading it." },
+  { path: "/markets/{symbol}/view", summary: "One market and what the active published paper agents trading it do: each one's position and newest decision with its reason, plus counts. {symbol} may also be the token address (0x...), the safe way to name a spot market." },
   { path: "/signals/vol-trend", summary: "What the Vol Trend rule says now on the Lighter perps of the Vol Trend Portfolio 2x agent (beta)." },
   { path: "/badge/verify", summary: "shields.io endpoint JSON: how many public agents match their replay." },
   { path: "/preregistrations/{id}", summary: "One pre-registered set of rules: settings, the text hashed, the hash, when it was recorded and its Robinhood Chain transaction." },

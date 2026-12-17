@@ -82,3 +82,27 @@ TG opener (short messages, owner sends to @fatfreddy1):
 > we read your docs. the widget uses the wallet on our page, but ours only lives on Robinhood Chain, so for BTC/SOL people we'd rather open your app in a new tab
 > is there a way to link to app.ravn.exchange with Robinhood Chain, USDG and the recipient address already filled in? that'd be the whole v1 for us
 > and if ETH for gas can come in the same go, even better
+
+- 2026-12-17 ~05:00 UTC: the owner sent the TG opener to Freddy (@fatfreddy1).
+
+## 2026-12-17 05:47 UTC (12:47 WIB): Freddy replied on TG
+- "links work today":
+  - BTC: `app.ravn.exchange/?sellChain=bitcoin&sell=BTC&buyChain=robinhood&buy=USDG`
+  - SOL: `app.ravn.exchange/?sellChain=solana&sell=SOL&buyChain=robinhood&buy=USDG`
+- Recipient prefill is a quick add on their side. ETH for gas in the same go works too (they tested it: about $1 of ETH lands with the USDG).
+- Asked: "want me to ship both and send you the final link format?"
+
+Link check (2026-12-17, in-app browser, no wallet connected, no swap):
+- Both links open with the right pair: "Swap BTC for USDG" and SOL to USDG, receive side "USDG / Robinhood Chain".
+- RAVN resolves USDG to `4663:0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` (its price call), the same address as `lib/live/contracts.ts`. Not a clone.
+- The SOL link shows an empty "Destination EVM address" field. That's where the recipient prefill goes. The BTC link shows no recipient field until a wallet is connected.
+- Gas: `MIN_GAS_ETH` in `components/app/LiveSetup.tsx` is 0.00002 ETH, so ~$1 of ETH is far more than our setup needs.
+
+TG reply draft (owner sends, short messages):
+> gm Freddy, nice to meet you too 🙌
+> just opened both links, BTC and SOL both land on USDG on Robinhood Chain, right token too. clean
+> yes please, ship both 🙏 recipient prefill + gas in the same go is the whole v1 for us
+> ~$1 of ETH is plenty btw, our setup only needs a tiny bit for gas. is that amount fixed or can the link set it?
+> send the final format whenever it's live and we'll wire it into our funding step
+
+Next: when Freddy sends the final link format, write the Development brief ("Get USDG from BTC/SOL" in the "Fund your wallet" step: outbound link in a new tab, recipient = the user's own Zolva wallet, no integrator fee, no widget). Send it to Development only after the owner says yes.

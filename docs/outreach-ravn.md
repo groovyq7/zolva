@@ -143,4 +143,9 @@ TG reply draft (optional, one message):
 **Open, to settle before sending this brief:**
 - The final recipient and gas param names (Freddy is building them).
 - Whether the ~$1 gas top-up is on by default or needs a param. Our minimum is `MIN_GAS_ETH` = 0.00002 ETH, so $1 is plenty.
-- The smallest BTC and SOL swap RAVN routes. Our step needs at least 10 USDG; if the BTC minimum is far above that, say so next to the BTC link.
+- ~~The smallest BTC and SOL swap RAVN routes.~~ Answered without asking (2026-12-18, keyless read-only `/v1/quote`, placeholder addresses, no wallet, no swap). Small swaps route fine, so we don't need to ask Freddy:
+  - 0.0002 BTC -> 8.80 USDG, NEAR Intents, ETA ~13 min, executable
+  - 0.001 BTC -> 44.32 USDG, NEAR Intents, ETA ~13 min
+  - 0.1 SOL -> 5.53 USDG, Layerswap, ETA ~8 s
+  - So our 10 USDG minimum is about 0.00023 BTC or 0.18 SOL. A BTC deposit can take 30 min or more to settle (their docs), so the line under the links should say BTC is slower and to press Refresh after it lands.
+  - Docs note: a failed BTC swap goes back to the refund address minus a refund fee; one that fails later may pay a stablecoin or the output token, sometimes on another chain, after up to 6 hours. Worth one short line ("if a swap fails, RAVN handles the refund") rather than silence.

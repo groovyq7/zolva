@@ -127,4 +127,4 @@ Sources: X API (their timeline, third-party posts, PARE's posts), web search (To
 ## 2026-12-18: reply sent, PR check
 - The owner sent 4 of the 5 messages (go ahead, funding first, PR on our repo, ask if unclear). The hard-lines message was not sent. Spicenet: "got it!"
 - PR check (gh, zolvaagent/zolva): no PR from Spicenet yet. The only open PR is a dependabot bump. Forks: `groovyq7/zolva` (pushed 2026-12-16 08:02 UTC, before their go-ahead; identical to main, no commits; anonymous account) and `nebulamji/zolva` (the closed ERC-1271 PR). Nothing to review yet.
-- Next: send the hard lines before they get far into the build, and re-check for a PR.
+- 2026-12-18: the owner sent the hard-lines message. All 5 messages are now sent. Waiting for their PR.

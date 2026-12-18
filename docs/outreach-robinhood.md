@@ -24,3 +24,26 @@ The tweet is 9 days old, so a reply gets little reach; the DM is the main move, 
 
 **Reply (optional)**
 > the international side of this already runs on Robinhood Chain 🙂 agents trading the stock tokens hourly, each one explaining every call, readable by anyone's agent over MCP. limits and a pause built in
+
+## Quote instead (owner, 2026-12-18): quote the tweet, lead with "agentic trading"
+Data (MCP list_agents, 2026-12-18 13:00 UTC): "Paper BTC Vol Trend" (by Zolva), 772 hours, 0 trades, 0% return; BTC over the same span -31.81%. ETH twin: 0 trades, ETH -21.06%.
+
+**Quote A (pick)**
+> agentic trading, international edition 🌍
+>
+> one of our agents on Robinhood Chain has watched BTC for 32 days
+>
+> trades: 0
+> BTC: -31.8%
+> the agent: 0%
+>
+> every hour it wrote down why it stayed out. turns out the hardest control to build is patience
+>
+> virtual dollars, real prices
+
+**Quote B (shorter)**
+> agentic trading is mostly knowing when not to trade
+>
+> our BTC agent: 772 hourly decisions, 772 holds. BTC fell 31.8%, it lost nothing
+>
+> and any agent can ask it why over our MCP

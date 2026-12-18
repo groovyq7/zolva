@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useAuth, useToast } from "@/components/ui/Providers";
 import { LineChart } from "@/components/ui/LineChart";
@@ -147,7 +147,6 @@ function readDraft(market: Market): StudioDraft | null {
 const PAPER_ONLY_STRATEGIES: readonly Strategy[] = ["dip_hunter", "spike_fade"];
 
 export function Studio({
-  fundingOwner,
   market,
   activeCount,
   initialStrategy,
@@ -155,7 +154,6 @@ export function Studio({
   credits,
   template = null,
 }: {
-  fundingOwner?: string | null;
   market: Market;
   activeCount: number;
   initialStrategy?: string;
@@ -165,7 +163,7 @@ export function Studio({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { address, openLogin, sessionChanged } = useAuth();
+  const { address, openLogin } = useAuth();
   const startStrategy: Strategy = initialStrategy === "mean_reversion" || initialStrategy === "custom" || initialStrategy === "dca" ? initialStrategy : "momentum";
   const startStock = market.tokens.find((token) => token.symbol === initialStock?.toUpperCase() && token.venue !== "lighter")?.symbol ?? "NVDA";
 
@@ -201,9 +199,7 @@ export function Studio({
   const [capital, setCapital] = useState(10_000);
   // Real money: the mode, the wallet status from LiveSetup and the USDG the agent starts with.
   const [mode, setMode] = useState<"paper" | "live">("paper");
-  const [walletView, setWalletView] = useState<{ address: string | null; status: LiveStatusView | null } | null>(null);
-  const setLiveStatus = useCallback((status: LiveStatusView | null) => setWalletView({ address, status }), [address]);
-  const liveStatus = walletView?.address === address && !sessionChanged ? walletView.status : null;
+  const [liveStatus, setLiveStatus] = useState<LiveStatusView | null>(null);
   const [liveCapital, setLiveCapital] = useState(50);
   const live = mode === "live";
   const liveCap = liveStatus ? Math.max(10, Math.min(liveStatus.maxCapitalUsd, Math.floor(liveStatus.usdg))) : 100;
@@ -454,8 +450,7 @@ export function Studio({
       </div>
 
       <div className="studio">
-        {/* LiveApply owns its own form. A nested form would reload Studio. */}
-        <div className="card">
+        <form className="card" noValidate onSubmit={(event) => event.preventDefault()}>
           {!template && presets.length > 0 && (
             <div className="form-section" role="radiogroup" aria-labelledby="preset-label">
               <div className="form-section__label" id="preset-label">
@@ -537,9 +532,7 @@ export function Studio({
                 </span>
               </label>
             </div>
-            {live && (sessionChanged
-              ? <p role="status">Your account changed in another tab. Reload Studio to check your wallet.</p>
-              : <LiveSetup key={address} fundingOwner={fundingOwner} targetUsd={liveCapital} onStatus={setLiveStatus} />)}
+            {live && <LiveSetup onStatus={setLiveStatus} />}
           </div>
 
           <div className="form-section" role="radiogroup" aria-labelledby="venue-label">
@@ -796,7 +789,7 @@ export function Studio({
           )}
           </>
           )}
-        </div>
+        </form>
 
         <aside className="studio__result" aria-live="polite">
           {!symbols.length || !backtest ? (

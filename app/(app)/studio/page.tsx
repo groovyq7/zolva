@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 
 import { Studio, type StudioTemplate } from "@/components/app/Studio";
-import { countryFromHeaders, isLiveBlockedCountry } from "@/lib/auth/geo";
 import { getSessionAddress } from "@/lib/auth/session";
 import { getAgentTemplate, listAgentsByOwner } from "@/lib/data/agents";
 import { getCredits } from "@/lib/data/credits";
@@ -48,11 +46,8 @@ export default async function StudioPage({ searchParams }: PageProps<"/studio">)
           leverage: source.leverage,
         }
       : null;
-  // Reuse this page request and its existing session. Only the approved address can receive funds.
-  const country = countryFromHeaders(await headers());
   return (
     <Studio
-      fundingOwner={country && !isLiveBlockedCountry(country) ? address : null}
       market={market}
       activeCount={mine.filter((agent) => agent.status === "active").length}
       initialStrategy={first(params.strategy)}

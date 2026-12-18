@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { WalletFunding } from "@/components/app/WalletFunding";
 import { LiveApply } from "@/components/app/LiveApply";
 import { useAuth } from "@/components/ui/Providers";
 import { EXPLORER_URL } from "@/lib/chain";
@@ -41,7 +40,6 @@ export function useLiveWallet(onStatus?: (status: LiveStatusView | null) => void
   const { address, privy, openLogin } = useAuth();
   const [status, setStatus] = useState<LiveStatusView | null>(null);
   const [version, setVersion] = useState(0);
-  const [readFailed, setReadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,17 +50,11 @@ export function useLiveWallet(onStatus?: (status: LiveStatusView | null) => void
       .then((response) => (response.ok ? (response.json() as Promise<LiveStatusView>) : Promise.reject()))
       .then((body) => {
         if (cancelled) return;
-        setReadFailed(false);
         setStatus(body);
         onStatus?.(body);
       })
       .catch(() => {
-        if (cancelled) return;
-        if (onStatus) {
-          setReadFailed(true);
-          setStatus(null);
-          onStatus(null);
-        }
+        if (!cancelled) onStatus?.(null);
       });
     return () => {
       cancelled = true;
@@ -93,18 +85,11 @@ export function useLiveWallet(onStatus?: (status: LiveStatusView | null) => void
     }
   };
 
-  const updateBalances = (usdg: bigint, eth: bigint) => {
-    if (!status) return;
-    const updated = { ...status, usdg: Number(usdg) / 1e6, eth: Number(eth) / 1e18 };
-    setStatus(updated);
-    onStatus?.(updated);
-  };
-
-  return { address, openLogin, status, busy, error, allow, readFailed, updateBalances, refresh: () => setVersion((value) => value + 1) };
+  return { address, openLogin, status, busy, error, allow, refresh: () => setVersion((value) => value + 1) };
 }
 
-export function LiveSetup({ onStatus, fundingOwner, targetUsd }: { fundingOwner?: string | null; targetUsd: number; onStatus: (status: LiveStatusView | null) => void }) {
-  const { address, openLogin, status, busy, error, allow, refresh, readFailed, updateBalances } = useLiveWallet(onStatus);
+export function LiveSetup({ onStatus }: { onStatus: (status: LiveStatusView | null) => void }) {
+  const { address, openLogin, status, busy, error, allow, refresh } = useLiveWallet(onStatus);
   if (!address) {
     return (
       <div className="live-setup">
@@ -116,11 +101,6 @@ export function LiveSetup({ onStatus, fundingOwner, targetUsd }: { fundingOwner?
     );
   }
 
-  if (!status && readFailed) return (
-    <div className="live-setup">
-      Could not check your wallet. <button type="button" className="text-link" onClick={refresh}>Try again</button>
-    </div>
-  );
   if (!status) return <div className="live-setup muted">Checking your wallet…</div>;
   if (!status.open) return <div className="live-setup">Real money trading is paused right now. Paper trading stays open.</div>;
   if (status.application !== "approved") {
@@ -161,9 +141,6 @@ export function LiveSetup({ onStatus, fundingOwner, targetUsd }: { fundingOwner?
               Refresh
             </button>
           </span>
-          {status.enabled && !status.hasActiveLiveAgent && fundingOwner === address && (
-            <WalletFunding owner={address} targetUsd={Math.min(status.maxCapitalUsd, Math.max(10, targetUsd))} onDelivered={updateBalances} />
-          )}
         </li>
         <li className="live-step">
           <strong>Set the capital</strong>

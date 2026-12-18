@@ -114,3 +114,12 @@ Next: when Freddy sends the final link format, write the Development brief ("Get
 - Our v1 is an outbound link only, so no API key is needed yet. Draft reply (owner sends): no key for now, just the final link format; ask for a key if we move to the API later. If the owner wants a key anyway, use the Zolva brand email, never a personal one.
 - Owner chose to take the key anyway (sandbox, free): send the Zolva brand email. The link stays v1; the key is only for testing the API later.
 - 2026-12-18: the owner sent the Zolva brand email to Freddy for the sandbox key. Still waiting for the final link format.
+
+## 2026-12-18 08:17 UTC (15:17 WIB): keys arrived, build in progress
+- Freddy sent the API key pair to the Zolva brand email and said "will keep you posted on the build". The final link format isn't here yet.
+- The pair is a public key (`rvn_live_…`, safe in a browser) and a secret key (`rvn_sk_…`, server only, shown once). With the secret key someone can change the fee, payout addresses, webhook and allowed origins. **Never put either key in this repo (it's public) or in chat.** Keep them in the owner's password manager. If we wire the API later, they go in as Worker secrets through `lib/env.ts`.
+- The secret key was shown in a screenshot in a local Claude session. Before the API is ever used, rotate it (`POST /v1/keys/secret`, the old one stops within a minute) and lock the public key to our domains (`PATCH /v1/keys`, `allowedOrigins`). Nothing is wired to these keys today, so this isn't urgent.
+- v1 stays the plain link. No key or integrator fee is needed for it.
+
+TG reply draft (optional, one message):
+> got them, thank you! 🙏 ping us when the link is ready

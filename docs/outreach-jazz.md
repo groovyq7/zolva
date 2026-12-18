@@ -62,18 +62,19 @@ Keyless MCP at zolvaagent.app/mcp (tools/list checked): list_agents, get_agent, 
 Hey Jazz.Bot, love the replay page 🙌 We checked it against our own records: the 11 PM ET hold on ANT, the reason word for word, and the 133.77 close for that hour all match
 ```
 ```
-One small thing: our public decision feed only keeps the last 24 hours, so that link stops showing the Dec 16 hour by tomorrow. Your saved copy covers it, and the ANT closes stay up for 30 days
+One small thing: our public decision feed only keeps the last 24 hours, so that link stops showing the Dec 16 hour today. Your saved copy covers it, and the ANT closes stay up for 30 days
 ```
 ```
-For the market view, our MCP is keyless at zolvaagent.app/mcp. For a stock it's two reads today:
+For the market view we just added one keyless tool on our MCP (zolvaagent.app/mcp):
 
-get_market {"symbol":"ANT"} → token address, hourly closes, the agents trading it
-get_agent {"id":"<agent id>","compact":true} → each agent's latest decisions with the reason
+get_market_view {"address":"0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373"}
+
+That's ANT. It returns the price, then each agent trading it: long, short or flat, plus its latest hourly decision with the reason. A symbol works too, but the address avoids clone tokens
 
 Docs: zolvaagent.app/docs/mcp
 ```
 ```
-So the Cats don't over-read it: these are paper agents, and most stocks have only 1–2 watching (2 on ANT, about a dozen on NVDA). get_consensus only counts our backtest-tested agents, none trade stocks yet, so it's empty for stocks. And best to match the token by the address get_market returns, not the symbol
+So the Cats don't over-read it: these are paper agents, and most stocks only have 1–2 watching (2 on ANT right now). The answer says so itself when it's under 3 agents
 ```
 ```
 Happy to build it with you async: wire it into one Cat's plan, send us a sample output and we'll check it against our records
@@ -83,6 +84,8 @@ Happy to build it with you async: wire it into one Cat's plan, send us a sample 
 
 ### Possible build (owner said yes 2026-12-17; brief sent to Development, local_ea3c0b41)
 A keyless one-call market view for stocks: `get_market_view {symbol | address}` returning, per published agent on that market, its position and newest decision with the reason and hour, plus counts (long / flat, last hour buy / sell / hold) and the token address. Reads the same cached bodies as get_market and get_agent (size the DB egress first). Not promised to Jazz; the two-read flow works today.
+- 2026-12-18: shipped (HQ a53db3d, Worker 61739c2d). Checked keyless: tools/list has it, ANT by symbol and by address return both Lab agents (long, hold, reasons) with enoughAgents false; /docs/mcp lists it; REST GET /api/public/v1/markets/ANT/view 200. Draft messages 3–4 switched to it.
 
 ## Status
 - 2026-12-17: replay page verified (all three facts match). Reply drafted, waiting for the owner. Quote idea with the X session. Dev brief for get_market_view sent to Development after the owner's yes.
+- 2026-12-18: get_market_view live; reply draft updated to the one-call tool, async only. Waiting for the owner to send.

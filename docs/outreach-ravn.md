@@ -108,3 +108,9 @@ TG reply draft (owner sends, short messages):
 - 2026-12-17: the owner sent the reply. Waiting for Freddy's final link format.
 
 Next: when Freddy sends the final link format, write the Development brief ("Get USDG from BTC/SOL" in the "Fund your wallet" step: outbound link in a new tab, recipient = the user's own Zolva wallet, no integrator fee, no widget). Send it to Development only after the owner says yes.
+
+## 2026-12-17 ~05:00 UTC: Freddy: "we can do that for you" (both: recipient prefill + gas)
+- He offers an API key (sandbox mode available) and asks for an email to send it to.
+- Our v1 is an outbound link only, so no API key is needed yet. Draft reply (owner sends): no key for now, just the final link format; ask for a key if we move to the API later. If the owner wants a key anyway, use the Zolva brand email, never a personal one.
+- Owner chose to take the key anyway (sandbox, free): send the Zolva brand email. The link stays v1; the key is only for testing the API later.
+- 2026-12-18: the owner sent the Zolva brand email to Freddy for the sandbox key. Still waiting for the final link format.

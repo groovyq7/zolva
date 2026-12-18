@@ -169,6 +169,12 @@ export default function Mcp() {
           <strong>With an API key:</strong> up to {KEY_TOOL_REFERENCE.length} more tools, only those your key&apos;s scopes allow.
         </li>
       </ul>
+      {/* Serverdex listing badge (owner, 2026-12-18). Keep it a plain followed link: Serverdex checks it on this page for the free claim. */}
+      <p>
+        <a href="https://serverdex.io/server/app-zolvaagent-zolva?utm_source=badge">
+          <img src="https://serverdex.io/brand/badge.svg" alt="Zolva — listed on Serverdex" width={123} height={40} loading="lazy" />
+        </a>
+      </p>
 
       <H2 id="can-and-cannot">What it can and cannot do</H2>
       <div className="docs-table-wrap">

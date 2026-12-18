@@ -40,3 +40,10 @@ They also have a free endpoint scanner (warns.xyz/scan, nothing paid or signed) 
 > sounds good, thanks Médhy 🙌
 > actually you got us thinking. Base is where most x402 agents pay, so we're looking at offering our backtest + scan there too, in USDC
 > if we do, we'd love Warns' read on it before we list. we'll ping you
+
+### Reply v2 (owner: pitch the idea directly). Use this one.
+> sounds good, thanks Médhy 🙌
+> actually an idea while we're here: we could open our backtest + market scan on Base too, paid in USDC over x402, same fixed prices
+> then on your side: a real Base merchant with a known price, an identity and a clean pay-to address, so a Warns-guarded agent can pay it and show what "honest" looks like next to your traps
+> could be a small joint demo: one agent, guarded by Warns, paying Zolva for a backtest on Base, receipt and decision proof side by side
+> no rush, just sharing. if it sounds useful we'd build the Base side first

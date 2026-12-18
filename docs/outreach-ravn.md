@@ -124,3 +124,23 @@ Next: when Freddy sends the final link format, write the Development brief ("Get
 TG reply draft (optional, one message):
 > got them, thank you! 🙏 ping us when the link is ready
 - 2026-12-18: the owner sent the thank-you. Waiting for Freddy's final link format.
+
+## Development brief (DRAFT, 2026-12-18): fill in the link format, then the owner approves before it goes to Development
+**Goal:** in the live setup, people who hold BTC or SOL can get USDG + gas on Robinhood Chain in one swap, without working out the hops themselves.
+
+**Where:** `components/app/LiveSetup.tsx`, step "Fund your wallet" (the `<li>` after "Allow Zolva"). Keep the current "Send USDG and a little ETH for gas…" line and the balance + Refresh row as they are.
+
+**What to add:** under that line, a small row "Don't have USDG? Get it from BTC or SOL" with two plain links, "From BTC" and "From SOL".
+- Each link is a normal `<a target="_blank" rel="noopener noreferrer">` to app.ravn.exchange. No embedded widget, no iframe, no RAVN SDK, no API key.
+- Link format (from Freddy, TODO): `app.ravn.exchange/?sellChain=bitcoin&sell=BTC&buyChain=robinhood&buy=USDG&<RECIPIENT_PARAM>=<address>&<GAS_PARAM>`, and the same with `sellChain=solana&sell=SOL`.
+- Recipient = `address` from `useAuth()` (the user's own Privy wallet, the same one the step already shows). Never any other address, never agent wallet 0x235c, nothing taken from a query string or user input. Build the URL with `URLSearchParams`.
+- No integrator fee: send no fee or partner param. The public key isn't needed for a link.
+- One short muted line under the links: "Opens RAVN, a separate swap service. You sign the swap in your own BTC or SOL wallet." Don't claim speed or price.
+- After the swap, people come back and press Refresh. No polling or webhook in v1.
+
+**Done when:** both links open RAVN with the right pair, USDG on Robinhood Chain (`0x5fc5…1d168`) and the user's address filled in; nothing else in the step changes; `npm test` passes; checked in the browser without connecting a wallet or swapping.
+
+**Open, to settle before sending this brief:**
+- The final recipient and gas param names (Freddy is building them).
+- Whether the ~$1 gas top-up is on by default or needs a param. Our minimum is `MIN_GAS_ETH` = 0.00002 ETH, so $1 is plenty.
+- The smallest BTC and SOL swap RAVN routes. Our step needs at least 10 USDG; if the BTC minimum is far above that, say so next to the BTC link.

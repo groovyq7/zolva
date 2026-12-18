@@ -123,3 +123,4 @@ Next: when Freddy sends the final link format, write the Development brief ("Get
 
 TG reply draft (optional, one message):
 > got them, thank you! 🙏 ping us when the link is ready
+- 2026-12-18: the owner sent the thank-you. Waiting for Freddy's final link format.

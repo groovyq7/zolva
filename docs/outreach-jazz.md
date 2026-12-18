@@ -88,4 +88,5 @@ A keyless one-call market view for stocks: `get_market_view {symbol | address}` 
 
 ## Status
 - 2026-12-17: replay page verified (all three facts match). Reply drafted, waiting for the owner. Quote idea with the X session. Dev brief for get_market_view sent to Development after the owner's yes.
-- 2026-12-18: get_market_view live; reply draft updated to the one-call tool, async only. Waiting for the owner to send.
+- 2026-12-18: get_market_view live; reply draft updated to the one-call tool, async only.
+- 2026-12-18: the owner sent the 5-message reply as drafted. Next: wait for Jazz's sample output from one Cat's plan and check it against our records. Quote/repost still the owner's call (X session has the idea).

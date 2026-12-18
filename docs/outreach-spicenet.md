@@ -123,3 +123,8 @@ Sources: X API (their timeline, third-party posts, PARE's posts), web search (To
 - What they get: an integration count and campaign volume before their TGE. What we get: free deposit code and reach. That's a fair trade if we control it.
 - Risk is the campaign, not the code. A "do 3 actions of $5" campaign brings farmers: they'd spam the live application (closed to US persons) and leave after the points. If a campaign happens, it should be paper-trading tasks (create or follow an agent), never "deposit or trade real money for points". Live access stays by application. The owner decides the terms.
 - Their PR still gets the full review. Their incentive is to ship fast for the campaign; ours is to protect the money path. No date pressure.
+
+## 2026-12-18: reply sent, PR check
+- The owner sent 4 of the 5 messages (go ahead, funding first, PR on our repo, ask if unclear). The hard-lines message was not sent. Spicenet: "got it!"
+- PR check (gh, zolvaagent/zolva): no PR from Spicenet yet. The only open PR is a dependabot bump. Forks: `groovyq7/zolva` (pushed 2026-12-16 08:02 UTC, before their go-ahead; identical to main, no commits; anonymous account) and `nebulamji/zolva` (the closed ERC-1271 PR). Nothing to review yet.
+- Next: send the hard lines before they get far into the build, and re-check for a PR.

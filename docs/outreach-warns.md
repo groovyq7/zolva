@@ -17,3 +17,26 @@ He read our tour thread. Warns is a security layer for agent payments: spend rul
 > to your question: our agents don't pay over x402 themselves. live spot agents trade through the user's own wallet with a signer policy (only USDG to listed markets and back to the same wallet), plus a cap and a pause on every live agent
 > where we touch x402 is the other side: we sell backtests and market scans on Robinhood Chain, fixed prices
 > so if Warns ever goes beyond Base, happy to be one of the merchants you test against. we'll keep an eye on the docs too
+
+## 2026-12-18: Médhy replied
+"Makes sense, thanks for explaining. We're on Base for now, I'll reach out if we add Robinhood Chain." The owner then said other angles are fine, including expanding to another chain.
+
+### What Warns looks at for a merchant (warns.xyz/docs/intelligence)
+- your own payment history
+- public records: domain age, **listing in the public x402 catalog**, the agent identity it publishes, the on-chain history of the receiving address
+- what other Warns customers saw
+
+They also have a free endpoint scanner (warns.xyz/scan, nothing paid or signed) and a Dune dashboard of x402 on Base.
+
+### Angles
+1. **Zolva x402 on Base, in USDC (the main one).** Base is where x402 lives: Warns counts 26.4M payments and 115M USDC in 90 days, median $0.006.
+   - Accepting USDC on Base next to USDG on Robinhood Chain puts our backtest and scan where most paying agents are, and lets us list in the public x402 catalog.
+   - Warns then has a real, honest Base merchant to point customers at; that's the ask Médhy can say yes to.
+   - Cost: Development work (payTo on Base, settlement, RPC, keeping prices identical) plus a little ETH on Base for gas if we settle ourselves. **The owner decides.**
+2. **Scan our endpoint with their scanner** (free, nothing signed). It probably expects Base; if it reads Robinhood Chain, a clean result is a small story. Submitting the form needs the owner's OK.
+3. **Later:** Zolva's own outgoing spend (AI calls via Orbio) isn't x402 today, so there's nothing for Warns to guard yet.
+
+### Reply now (owner sends; short)
+> sounds good, thanks Médhy 🙌
+> actually you got us thinking. Base is where most x402 agents pay, so we're looking at offering our backtest + scan there too, in USDC
+> if we do, we'd love Warns' read on it before we list. we'll ping you

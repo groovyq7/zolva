@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { KeyCheck } from "@/lib/api-keys/server";
 import { checkKeyLimit, checkLimit, checkRequestKey, INVALID_KEY_MESSAGE, IP_LIMIT_MESSAGE, KEY_LIMIT_MESSAGES } from "@/lib/public-api/http";
 import { createMcpServer } from "@/lib/public-api/mcp";
+import { isBrowserVisit, mcpLandingPage } from "@/lib/public-api/mcp-landing";
 import { actionDeps } from "@/lib/public-api/store";
 import { db } from "@/lib/supabase";
 import { supabaseCreditsLedger } from "@/lib/x402/credits-ledger";
@@ -29,6 +30,8 @@ const rpcError = (status: number, message: string, extra: Record<string, string>
   Response.json({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }, { status, headers: { ...CORS, ...extra } });
 
 async function handle(request: Request): Promise<Response> {
+  // A person who opens the URL in a browser gets a short page pointing to the docs (no key check, no limit).
+  if (isBrowserVisit(request)) return mcpLandingPage();
   let key: KeyCheck;
   try {
     key = await checkRequestKey(request);

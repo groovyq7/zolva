@@ -1,0 +1,26 @@
+:root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; color: #f5f4fe; background: #101014; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 500px; margin: auto; padding: 28px 22px; display: grid; gap: 15px; overflow-wrap: anywhere; }
+h1, p { margin: 0; }
+h1 { font-size: 26px; line-height: 1.18; letter-spacing: -.035em; }
+small { color: #b4aefa; font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+button, input, select { cursor: pointer; color: inherit; padding: 11px 12px; border-radius: 10px; border: 1px solid #3f3d4f; font: inherit; background: #1e1d26; }
+input, select { display:block; width:100%; margin-top: 5px; }
+input { cursor:text; }
+button.button { font-weight: 650; background: #aba3ff; color: #161127; border: 0; }
+button:disabled { opacity:.58; cursor: default; }
+button:not(:disabled):hover { filter: brightness(1.12); }
+.text-link { padding: 0; color: #b8afff; background: none; border: 0; justify-self: start; }
+.muted, p, label, .wallet-funding__pair span, .fees { font-size: 13px; color:#c4c1d0; }
+.field-error, [role=alert] { color: #ffaca6; }
+.wallet-funding__pair { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 10px; }
+.wallet-funding__pair > * { min-width: 0; }
+.wallet-funding__pair span, .recipient { background: #1e1d26; border-radius: 12px; padding: 12px; }
+.wallet-funding__pair strong, code { display:block; color: #fff; }
+.wallet-funding__pair strong { font-size: 16px; }
+code { font-size: 13px; word-break: break-all; }
+.fees { display:grid; gap: 4px; border-block: 1px solid #333240; padding: 12px 0; }
+.fees span { display:flex; justify-content:space-between; gap:8px; }
+.fees span:last-child { color:#fff; }
+[role=status]:empty { display:none; }

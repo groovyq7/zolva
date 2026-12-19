@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { PrivyHandle } from "@/components/ui/PrivyIsland";
 import { shortAddress } from "@/lib/format";
@@ -21,6 +21,7 @@ export type LoginOptions = { skipTo?: string; source?: string; heading?: string;
 type Auth = {
   /** Signed-in wallet address (lowercase) or null. */
   address: string | null;
+  sessionChanged: boolean;
   /** Opens the login modal; `then` runs after a successful login. See LoginOptions. */
   openLogin: (then?: () => void, options?: LoginOptions) => void;
   logout: () => Promise<void>;
@@ -47,6 +48,17 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   const privyEnabled = Boolean(privyAppId);
   const router = useRouter();
   const [address, setAddress] = useState(initialAddress);
+  // Another tab can replace the session cookie. Invalidate that tab's old funding view
+  // without sending any wallet information or making another request.
+  const [sessionChanged, setSessionChanged] = useState(false);
+  const changes = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("zolva-session");
+    channel.onmessage = () => setSessionChanged(true);
+    changes.current = channel;
+    return () => { changes.current = null; channel.close(); };
+  }, []);
   const [toastText, setToastText] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loginRef = useRef<HTMLDialogElement>(null);
@@ -93,7 +105,9 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   };
 
   const logout = useCallback(async () => {
+    setSessionChanged(true);
     await fetch("/api/auth/logout", { method: "POST" });
+    changes.current?.postMessage("changed");
     await privy.current?.logout().catch(() => {});
     setAddress(null);
     toast("Logged out");
@@ -102,6 +116,8 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   }, [router, toast]);
 
   const finishLogin = (signedIn: string) => {
+    changes.current?.postMessage("changed");
+    setSessionChanged(false);
     setAddress(signedIn);
     setLoginState({ busy: false, error: null });
     loginRef.current?.close();
@@ -164,7 +180,7 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   );
 
   return (
-    <AuthContext.Provider value={{ address, openLogin, logout, privy: () => privy.current }}>
+    <AuthContext.Provider value={{ address, sessionChanged, openLogin, logout, privy: () => privy.current }}>
       <ToastContext.Provider value={toast}>
         {children}
 

@@ -150,3 +150,5 @@ Holding reply (owner sends; no date):
 > we're going through the PR now. it touches the money path so we'll take our time with it, and we'll come back with notes
 
 Not to send yet: change requests. Wait for Development's review, then draft them.
+
+- 2026-12-20: with the owner's yes, the review brief for PR #10 went to Development (local_ea3c0b41). Waiting for their verdict and change list; then draft the change requests for Spicenet.

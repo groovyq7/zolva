@@ -3,9 +3,14 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { isAddress } from "viem";
 
+import { sameReview, type FundingReview } from "@/funding/recovery";
 import { fundingBalance } from "@/lib/live/funding-balance";
 import { currentFundingSession } from "@/lib/live/funding-session";
 import { fundingOrigin } from "@/lib/live/funding-origins";
+
+// Retain only the open review across popup reloads in this Studio document.
+// No browser storage, signing data or payment status. The SDK owns recovery.
+const openReviews = new Map<string, FundingReview>();
 
 type Props = {
   owner: string;
@@ -23,28 +28,79 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
   const delivered = useEffectEvent(onDelivered);
 
   useEffect(() => {
-    if (!popup || !checkout || !isAddress(owner)) return;
+    if (!checkout || !isAddress(owner) || typeof BroadcastChannel === "undefined") return;
     const recipient = owner;
+    const key = recipient.toLowerCase();
     const valid = () => currentFundingSession(revision);
+    // Another open Studio can point this view at the exact SDK action even
+    // before it appears in wallet history. Only the backend can resolve it.
+    const views = new BroadcastChannel(`zolva-review:${key}:${revision ?? ""}`);
+    let port: MessagePort | undefined;
+    const forget = (review: FundingReview) => {
+      if (sameReview(review, openReviews.get(key))) openReviews.delete(key);
+    };
+    views.onmessage = ({ data }) => {
+      if (!valid()) return;
+      const local = openReviews.get(key);
+      if (data === "lookup") {
+        if (local?.actionId || local?.idempotencyKey) views.postMessage(local);
+      } else if (data?.resolved) {
+        forget(data.resolved);
+      } else if (!local && isAddress(data?.executor) && data.executor.toLowerCase() !== key &&
+        typeof data.usdg === "bigint" && typeof data.eth === "bigint" &&
+        (typeof data.actionId === "string" || typeof data.idempotencyKey === "string")) {
+        // Keep this SDK reference if the other Studio closes before this popup.
+        openReviews.set(key, data);
+        port?.postMessage("check-delivery");
+      }
+    };
+    views.postMessage("lookup");
+    if (!popup) return () => views.close();
     const stop = () => {
       setSession(null);
       setNotice("Your session changed. Reload Studio to check your wallet.");
     };
     let active = true;
-    let port: MessagePort | undefined;
     function receive(event: MessageEvent) {
       if (event.source !== popup || event.origin !== checkout || event.data !== "spice-funding-ready-v2") return;
       if (!valid()) return stop();
       port?.close();
       const { port1, port2 } = new MessageChannel();
       port = port1;
+      let ownReview: FundingReview | undefined;
       port1.onmessage = async ({ data, ports }) => {
         if (!active || port !== port1 || popup?.closed || data?.owner !== recipient || ports.length !== 1) return;
         if (!valid()) {
           ports[0].postMessage(false);
           return stop();
         }
-        if (data.type === "review") ports[0].postMessage(true);
+        if (data.type === "review") {
+          const reply = ports[0];
+          if (data.resolved) {
+            forget(data.resolved);
+            views.postMessage({ resolved: data.resolved });
+          } else if (data.review) {
+            if (openReviews.has(key)) return reply.postMessage(false);
+            const original: FundingReview = data.review;
+            ownReview = original;
+            openReviews.set(key, original);
+            // Only the port that passed review can attach the SDK reference.
+            reply.onmessage = ({ data: reference }) => {
+              if (!active || port !== port1 || !valid() || openReviews.get(key) !== original) return;
+              if (!reference) {
+                openReviews.delete(key);
+                if (original.actionId || original.idempotencyKey) views.postMessage({ resolved: original });
+                reply.close();
+              } else {
+                original.actionId = reference.actionId;
+                original.idempotencyKey = reference.idempotencyKey;
+                views.postMessage(original);
+              }
+            };
+            return reply.postMessage("bound");
+          }
+          return ports[0].postMessage(true);
+        }
         if (data.type !== "delivered" && data.type !== "sync") return;
         // The checkout can request a refresh, never supply a balance or start an agent.
         try {
@@ -52,7 +108,8 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
           if (!active || port !== port1) return;
           if (!valid()) return stop();
           delivered(usdg, eth);
-          ports[0].postMessage({ usdg, eth });
+          const review = openReviews.get(key);
+          ports[0].postMessage({ usdg, eth, interrupted: review !== ownReview ? review : undefined });
           if (data.type === "delivered") setNotice("Wallet balances refreshed.");
         } catch {
           ports[0].postMessage(false);
@@ -68,6 +125,7 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
     }, 1000);
     return () => {
       active = false;
+      views.close();
       window.clearInterval(check);
       window.removeEventListener("message", receive);
       port?.postMessage("closed");

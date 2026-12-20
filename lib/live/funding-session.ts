@@ -4,7 +4,10 @@ export const studioRevision = "zolva_studio_revision";
 let revisionUnavailable = false;
 
 export function invalidateFunding(changing = false) {
-  if (!process.env.NEXT_PUBLIC_SPICE_FUNDING_ORIGIN) return;
+  if (process.env.NEXT_PUBLIC_SPICE_FUNDING_ORIGIN) invalidateStudioSession(changing);
+}
+
+export function invalidateStudioSession(changing = false) {
   // A tab can miss a login change before hydration. Invalidate old Studio
   // views before the request and rotate again when the new session arrives.
   try {
@@ -12,19 +15,33 @@ export function invalidateFunding(changing = false) {
     const lifetime = changing ? 120 : 604800;
     document.cookie = `${studioRevision}=${value}; Path=/studio; Max-Age=${lifetime}; SameSite=Lax; Secure`;
   } catch {
-    // A storage restriction must not interrupt login or trading.
+    // Login may continue, but this view can no longer verify a live confirmation.
     revisionUnavailable = true;
+  }
+}
+
+function revisionChanged(fields: string[], revision?: string) {
+  const revisions = fields.filter(field => field.startsWith(studioRevision + "="));
+  return revision === "changing" ||
+    (revision === undefined ? revisions.length !== 0 : revisions.length !== 1 || revisions[0] !== studioRevision + "=" + revision);
+}
+
+// A live launch needs the same Studio session even if checkout is disabled.
+// Unlike funding, it does not require a Privy display cookie.
+export function studioSessionChanged(revision?: string) {
+  try {
+    return revisionUnavailable || revisionChanged(document.cookie.split(/;\s*/), revision);
+  } catch {
+    return true;
   }
 }
 
 export function currentFundingSession(revision?: string) {
   try {
     const fields = document.cookie.split(/;\s*/);
-    const revisions = fields.filter(field => field.startsWith(studioRevision + "="));
     // The display cookie expires with the login. It can veto checkout but
     // cannot establish identity or application status.
-    return !revisionUnavailable && fields.includes("zolva_login=privy") && revision !== "changing" &&
-      (revision === undefined ? revisions.length === 0 : revisions.length === 1 && revisions[0] === studioRevision + "=" + revision);
+    return !revisionUnavailable && fields.includes("zolva_login=privy") && !revisionChanged(fields, revision);
   } catch {
     return false;
   }

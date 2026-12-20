@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { currentFundingSession, invalidateFunding, studioRevision } from "./funding-session";
+import { currentFundingSession, invalidateFunding, invalidateStudioSession, studioRevision, studioSessionChanged } from "./funding-session";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -9,6 +9,23 @@ afterEach(() => {
 
 describe("Studio funding session", () => {
   const login = "zolva_login=privy";
+  it("invalidates stale live reviews across logins even with checkout disabled", () => {
+    const view = { cookie: "zolva_login=wallet" };
+    vi.stubGlobal("document", view);
+    vi.stubEnv("NEXT_PUBLIC_SPICE_FUNDING_ORIGIN", "");
+    expect(studioSessionChanged()).toBe(false);
+    invalidateStudioSession(true);
+    expect(studioSessionChanged()).toBe(true);
+    expect(studioSessionChanged("changing")).toBe(true);
+    invalidateStudioSession();
+    const revision = view.cookie.split(";")[0].split("=")[1];
+    expect(studioSessionChanged()).toBe(true);
+    expect(studioSessionChanged(revision)).toBe(false);
+    expect(currentFundingSession(revision)).toBe(false);
+    invalidateStudioSession();
+    expect(studioSessionChanged(revision)).toBe(true);
+  });
+
   it("requires the existing login even when the revision matches", () => {
     const view = { cookie: login + "; " + studioRevision + "=original" };
     vi.stubGlobal("document", view);
@@ -47,7 +64,14 @@ describe("Studio funding session", () => {
     expect(view.cookie).not.toContain("changing");
   });
 
-  it("leaves the host alone when funding is disabled or storage is restricted", () => {
+  it("blocks live confirmations when a legacy Studio cannot read its revision", () => {
+    vi.stubGlobal("document", Object.defineProperty({}, "cookie", { get() { throw new Error("Read blocked"); } }));
+    expect(studioSessionChanged()).toBe(true);
+    expect(studioSessionChanged("original")).toBe(true);
+    expect(currentFundingSession()).toBe(false);
+  });
+
+  it("leaves disabled funding alone and blocks live confirmation after a failed revision write", () => {
     const set = vi.fn(() => { throw new Error("Storage blocked"); });
     vi.stubGlobal("document", Object.defineProperty({}, "cookie", { set, get: () => login }));
     vi.stubEnv("NEXT_PUBLIC_SPICE_FUNDING_ORIGIN", "");
@@ -56,6 +80,7 @@ describe("Studio funding session", () => {
     vi.stubEnv("NEXT_PUBLIC_SPICE_FUNDING_ORIGIN", "https://zolva.spicenet.io");
     expect(() => invalidateFunding()).not.toThrow();
     expect(set).toHaveBeenCalledOnce();
+    expect(studioSessionChanged()).toBe(true);
     expect(currentFundingSession()).toBe(false);
   });
 });

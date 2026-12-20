@@ -15,6 +15,7 @@ import { canFundWith, fundingCalls, fundingToken, hasUnresolvedDelivery, shortfa
 import { fundingChains } from "@/lib/live/funding-chains";
 import { WETH } from "@/lib/swap-zolva";
 
+import { canReleaseReview, originalDelivery, type FundingReview } from "./recovery";
 import { FundingFees } from "./FundingFees";
 import { reviewFundingFees } from "./fees";
 import { matchesExecutor, matchesPayer, separateWallet } from "./identity";
@@ -42,9 +43,9 @@ function quoteGas(amountOut: bigint, feeTiers = UNIV3_ROBINHOOD_CONFIG.feeTiers)
 
 type FundingAccount = { payer: Address; executor: Address };
 type FundingProps = { owner: Address; targetUsd: number; port: MessagePort; valid: () => boolean };
-type Balance = Awaited<ReturnType<typeof fundingBalance>>;
+type Balance = Awaited<ReturnType<typeof fundingBalance>> & { interrupted?: FundingReview };
 
-function checkStudio({ port, owner }: FundingProps, type: "review" | "delivered" | "sync") {
+function checkStudio({ port, owner }: FundingProps, type: "review" | "delivered" | "sync", review?: FundingReview, resolved?: FundingReview) {
   return new Promise<unknown>((resolve, reject) => {
     const { port1, port2 } = new MessageChannel();
     const timeout = setTimeout(() => {
@@ -53,10 +54,11 @@ function checkStudio({ port, owner }: FundingProps, type: "review" | "delivered"
     }, 25_000);
     port1.onmessage = ({ data }) => {
       clearTimeout(timeout);
+      if (review && data === "bound") return resolve(port1);
       port1.close();
       resolve(data);
     };
-    port.postMessage({ type, owner }, [port2]);
+    port.postMessage({ type, owner, review, resolved }, [port2]);
   });
 }
 
@@ -75,12 +77,42 @@ export default function SpiceFunding(props: FundingProps) {
   );
 }
 
+// A replacement popup has no original hook to resume. It can only read the
+// original SDK action and ask Studio to verify the two destination balances.
+function InterruptedFunding({ studio, review }: { studio: FundingProps; review: FundingReview }) {
+  const delivery = useQuery({
+    queryKey: ["interrupted", studio.owner],
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: async ({ signal }) => {
+      const result = await originalDelivery(relayerService, review, AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
+      const current = await checkStudio(studio, "sync") as Balance | false;
+      if (!current || !studio.valid()) throw new Error("Studio unavailable");
+      if (result === "unresolved" ||
+          (result === "completed" && (current.usdg < review.usdg || current.eth < review.eth))) return "unresolved";
+      if (await checkStudio(studio, "review", undefined, review) !== true) throw new Error("Studio unavailable");
+      return result;
+    },
+  });
+  const completed = delivery.data === "completed";
+  const cancelled = delivery.data === "cancelled";
+  return <>
+    <p role="status">{completed ? "Funding confirmed. Both balances are updated." :
+      cancelled ? "The previous payment was cancelled. Check your balances before funding again." :
+      delivery.isFetching ? "Checking the original payment…" :
+      "Delivery is unconfirmed. Do not send another payment."}</p>
+    {completed || cancelled ? <button type="button" className="button" onClick={() => window.close()}>Return to Studio</button> :
+      <button type="button" className="text-link" disabled={delivery.isFetching} onClick={() => void delivery.refetch()}>Check delivery</button>}
+  </>;
+}
+
 function FundingSession(props: FundingProps) {
   const { authenticated, ready, user, logout } = usePrivy();
   // Keep the checkout attached to its original wallets even if the extension
   // changes accounts. Keep the same SDK instance for pending payment recovery.
   const [bound, setBound] = useState<(FundingAccount & { checkOnly?: boolean }) | null>(null);
-  const bind = useCallback((account: FundingAccount) => setBound(previous => previous ?? account), []);
+  const bind = useCallback((account: FundingAccount | null) => setBound(previous => account ? previous ?? account : null), []);
   const { createWallet } = useCreateWallet();
   const { generateSiweMessage, loginWithSiwe } = useLoginWithSiwe();
   const config = useConfig();
@@ -92,6 +124,21 @@ function FundingSession(props: FundingProps) {
     }
   };
   const connect = useConnect();
+  // A browser extension can announce the same provider through EIP-6963
+  // and window.ethereum. Keep distinct wallets even when their names match.
+  const discovered = connect.connectors.filter(candidate => candidate.id !== "injected");
+  const legacy = (window as Window & { ethereum?: unknown }).ethereum;
+  const duplicate = useQuery({
+    queryKey: ["injected-provider", ...discovered.map(candidate => candidate.uid)],
+    enabled: !!legacy && discovered.length > 0,
+    queryFn: async () => {
+      const providers = await Promise.all(discovered.map(candidate => candidate.getProvider().catch(() => undefined)));
+      return providers.includes(legacy);
+    },
+    staleTime: Infinity,
+  });
+  const choices = discovered.length && (!legacy || duplicate.data) ? discovered : connect.connectors;
+  const [connectorUid, setConnectorUid] = useState("");
   const { disconnect } = useDisconnect();
   const { signMessageAsync } = useSignMessage();
   const [busy, setBusy] = useState(false);
@@ -106,6 +153,15 @@ function FundingSession(props: FundingProps) {
     },
     retry: 1, refetchOnWindowFocus: false, refetchOnReconnect: false, staleTime: Infinity,
   });
+
+  const { refetch: reloadStudio } = balance;
+  useEffect(() => {
+    const receive = (event: MessageEvent) => {
+      if (event.data === "check-delivery" && !bound) void reloadStudio();
+    };
+    props.port.addEventListener("message", receive);
+    return () => props.port.removeEventListener("message", receive);
+  }, [props.port, reloadStudio, bound]);
 
   // A reopened popup can still have a Privy session for the original
   // payment. Check that account before letting a different payer replace it.
@@ -164,13 +220,30 @@ function FundingSession(props: FundingProps) {
   if (!balance.data && balance.isError) return <button type="button" onClick={() => void balance.refetch()}>Try checking balances again</button>;
   if (!balance.data) return <span role="status">Checking your wallet…</span>;
   const status = balance.data;
+  if (status.interrupted) return <InterruptedFunding studio={props} review={status.interrupted} />;
+  const connector = choices.length === 1 ? choices[0] : choices.find(candidate => candidate.uid === connectorUid);
+  const connectionError: Error | null = connect.error;
   const connectButton = (
     <>
-      <button type="button" className="button button--primary" disabled={busy || connect.isPending}
-        onClick={() => { setError(""); connect.connect({ connector: connect.connectors[0] }); }}>
+      {choices.length > 1 && (
+        <label>
+          Paying wallet
+          <select className="input" value={connector?.uid ?? ""} disabled={busy || connect.isPending}
+            onChange={event => { setConnectorUid(event.target.value); connect.reset(); }}>
+            <option disabled value="">Choose wallet</option>
+            {choices.map(candidate => <option key={candidate.uid} value={candidate.uid}>{candidate.id === "injected" ? "Browser wallet" : candidate.name}</option>)}
+          </select>
+        </label>
+      )}
+      <button type="button" className="button button--primary" disabled={busy || connect.isPending || !connector}
+        onClick={() => { if (connector) { setError(""); connect.connect({ connector }); } }}>
         {connect.isPending ? "Connecting…" : "Connect paying wallet"}
       </button>
-      {connect.error && <span role="alert">Open this page in a browser with a wallet and try again.</span>}
+      {connectionError && <span role="alert">
+        {connectionError.name === "ProviderNotFoundError" ? "Open this page in a browser with a wallet and try again." :
+          connectionError.name === "UserRejectedRequestError" ? "Wallet connection cancelled." :
+          "Could not connect. Check your wallet and try again."}
+      </span>}
     </>
   );
   const form = (account: FundingAccount, interrupted?: ReactNode) => (
@@ -250,7 +323,7 @@ function FundingSession(props: FundingProps) {
 
 function FundingForm(props: FundingProps & FundingAccount & {
   status: Balance;
-  bind: (account: FundingAccount) => void;
+  bind: (account: FundingAccount | null) => void;
   bound: boolean;
   interrupted?: ReactNode;
   checkOnly: boolean;
@@ -299,6 +372,10 @@ function FundingForm(props: FundingProps & FundingAccount & {
     // Only this Spice account owns the action. Never query recovery on the receiving wallet.
     queryFn: ({ signal }) => hasUnresolvedDelivery(relayerService, executor, signal),
   });
+  const review = useRef<FundingReview | null>(null);
+  const response = useRef<MessagePort | null>(null);
+  const enteredExecution = useRef(false);
+  const [interrupted, setInterrupted] = useState<FundingReview | null>(null);
   const flow = useSpiceSupply({
     enabled: !props.interrupted && !!need && amount > 0n && (!gas || !!purchase),
     destinationToken: fundingToken, recipient: owner, amountDirection: "output", paymentAmount, maxSlippage: 0.005,
@@ -332,15 +409,32 @@ function FundingForm(props: FundingProps & FundingAccount & {
         feeQuote.destinationAmount !== amount) {
         throw new Error("Funding quote changed. Review the deposit again.");
       }
-      if (await checkStudio(props, "review") !== true || !active.current || !props.valid() || getAccount(config).address !== payer) {
+      if (!need || !active.current || !props.valid() || review.current) throw new Error("Check the original payment before funding.");
+      const original = { executor, usdg: status.usdg + need.usdg, eth: status.eth + need.gas };
+      const channel = await checkStudio(props, "review", original);
+      if (!(channel instanceof MessagePort)) {
+        refresh();
+        throw new Error("Reopen funding from Agent Studio.");
+      }
+      if (!active.current || !props.valid() || getAccount(config).address !== payer) {
+        channel.postMessage(null);
+        channel.close();
         throw new Error("Return to Agent Studio to check your wallet.");
       }
+      response.current = channel;
+      review.current = original;
+      enteredExecution.current = false;
+      bind({ payer, executor });
     },
+    onSubmit: () => { enteredExecution.current = true; },
     onSuccess: async () => {
       const current = await checkStudio(props, "delivered") as Balance | false;
       if (!need || !current || current.usdg < status.usdg + need.usdg || current.eth < status.eth + need.gas) {
         throw new Error("Waiting for both balances on Robinhood Chain.");
       }
+      response.current?.postMessage(null);
+      response.current?.close();
+      review.current = null;
       setConfirmed(true);
       setSource(null);
     },
@@ -351,6 +445,22 @@ function FundingForm(props: FundingProps & FundingAccount & {
   useLayoutEffect(() => {
     if (progress.pending || delivery.data) bind({ payer, executor });
   }, [progress.pending, delivery.data, bind, payer, executor]);
+  useLayoutEffect(() => {
+    const original = review.current;
+    if (!original) return;
+    if (progress.actionId || progress.idempotencyKey) {
+      if (original.idempotencyKey || (original.actionId && !progress.idempotencyKey)) return;
+      if (progress.user && progress.user.toLowerCase() !== executor) return;
+      review.current = { ...original, actionId: progress.actionId, idempotencyKey: progress.idempotencyKey };
+      response.current?.postMessage({ actionId: progress.actionId, idempotencyKey: progress.idempotencyKey });
+    } else if (!original.actionId && !original.idempotencyKey && canReleaseReview(progress, enteredExecution.current)) {
+      // An error before admission (including a declined prompt) has no delivery to check.
+      review.current = null;
+      response.current?.postMessage(null);
+      response.current?.close();
+      bind(null);
+    }
+  }, [progress, bind, executor]);
   const pending = useRef(false);
   const executing = useRef(false);
   const { refetch: checkDelivery } = delivery;
@@ -366,6 +476,9 @@ function FundingForm(props: FundingProps & FundingAccount & {
     else if (progress.pending) pending.current = true;
     else if (pending.current && !busy && !progress.recoveryChecking && !progress.recoveryError) {
       pending.current = false;
+      // The SDK retires its progress on cancellation. Check the original
+      // reference before allowing another review, even in the same popup.
+      if (review.current && (review.current.actionId || review.current.idempotencyKey)) setInterrupted(review.current);
       void checkDelivery({ cancelRefetch: false });
       refresh();
     }
@@ -385,6 +498,21 @@ function FundingForm(props: FundingProps & FundingAccount & {
       document.removeEventListener("visibilitychange", resume);
     };
   }, [assets.error, assets.refreshing, busy, refreshWalletAssets]);
+
+  const options = assets.selectable.filter((asset) => canFundWith(asset, owner, payer, executor));
+  const tokens = options.filter((asset) => asset.location === "rollup" ? chainId === 0 : asset.chainId === chainId);
+  const selected = source && tokens.find((asset) => assetPositionId(asset) === assetPositionId(source));
+  // The SDK caps a quote at the selected balance and caches it by position.
+  if (!busy && source && selected && source.balance !== selected.balance) setSource(selected);
+  const previousSource = useRef<Asset | null>(null);
+  const { refreshQuote } = quote;
+  useLayoutEffect(() => {
+    const previous = previousSource.current;
+    previousSource.current = source;
+    if (source && previous && assetPositionId(previous) === assetPositionId(source) && previous.balance !== source.balance) {
+      refreshQuote();
+    }
+  }, [source, refreshQuote]);
 
   if (props.interrupted) return props.interrupted;
   if (confirmed) return (
@@ -418,6 +546,8 @@ function FundingForm(props: FundingProps & FundingAccount & {
     );
   }
 
+  if (interrupted && need && (need.usdg || need.gas)) return <InterruptedFunding studio={props} review={interrupted} />;
+
   if (props.checkOnly) return (
     <>
       <p role="status">{progress.finalizationError
@@ -445,9 +575,6 @@ function FundingForm(props: FundingProps & FundingAccount & {
     </>
   );
 
-  const options = assets.selectable.filter((asset) => canFundWith(asset, owner, payer, executor));
-  const tokens = options.filter((asset) => asset.location === "rollup" ? chainId === 0 : asset.chainId === chainId);
-  const selected = source && tokens.find((asset) => assetPositionId(asset) === assetPositionId(source));
   const stale = source && !selected && flow.selectedAsset?.asset.balanceStatus === "stale";
   // While signing, the SDK retains the submitted quote even if an RPC read
   // removes the source from the list of spendable assets.
@@ -518,7 +645,6 @@ function FundingForm(props: FundingProps & FundingAccount & {
         <button type="button" className="text-link" onClick={() => void flow.refreshStatus()}>Check pending funding</button>
       ) : (
         <button className="button button--primary" type="button" disabled={delivery.data !== false || delivery.isFetching || !reviewed || busy || !flow.canExecute} onClick={() => {
-          bind({ payer, executor });
           void flow.submit();
         }}>
           {busy ? "Funding pending…" : "Confirm funding"}

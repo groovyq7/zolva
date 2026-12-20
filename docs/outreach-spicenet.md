@@ -197,6 +197,17 @@ We only ask Spicenet what only they can answer or do. **These replace the 6 chan
 > - if some funds stay in the Spice Flow wallet, how does a user get them back?
 > - should we stay on spiceflow-core 0.11.0-private-rpc.1, and what does deposit-sdk do in the flow?
 
-> later we'll send you our checkout subdomain to add to your Privy app's allowed origins. a heads-up whenever the SDK or API changes would help a lot 🙌
+> one small thing on your side: could you add https://fund.zolvaagent.app to the allowed origins of your Privy app? that's where we'll host the checkout. and a heads-up whenever the SDK or API changes would help a lot 🙌
 
 - 2026-12-20: owner: no audit questions (Zolva has no audit either). The 7702 question now only asks for the delegate address.
+
+## 2026-12-20: Development adapted the PR (local branch wip/spice-funding, worktree .tmp/spice-funding)
+Spicenet's 4 commits (authorship kept) plus our 3abf94f, rebased on main. Not merged, pushed or deployed.
+- Off by default; on only when we set NEXT_PUBLIC_SPICE_FUNDING_ORIGIN. Spicenet's funding.json is only a pause switch.
+- Checkout at https://fund.zolvaagent.app, a static Worker `zolva-fund` (funding/wrangler.jsonc), with /version.json showing the live commit.
+- funding/ is its own package with its own lockfile; root package.json and lockfile are identical to main.
+- With funding off, login, logout and launch behave as on main. No rotation on a failed login. The logout and form changes are dropped.
+- Popup sync throttled to one read per 3s. Elysium removed. Leftover line added to the checkout.
+- Checks: root tsc, eslint and 896 tests pass; funding/ typecheck and 47 tests pass; the zolva-fund dry-run deploy works. Not verified: a logged-in live launch and the real funding flow (needs the Worker deployed and Spicenet's Privy origin).
+- Owner yes needed, each separately: merge into main → push → deploy zolva-fund (first deploy creates the DNS) → set the env var and deploy pitwise.
+- DM 4 now names the subdomain, so Spicenet only has to add the origin once.

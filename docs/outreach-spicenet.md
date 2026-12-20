@@ -211,3 +211,5 @@ Spicenet's 4 commits (authorship kept) plus our 3abf94f, rebased on main. Not me
 - Checks: root tsc, eslint and 896 tests pass; funding/ typecheck and 47 tests pass; the zolva-fund dry-run deploy works. Not verified: a logged-in live launch and the real funding flow (needs the Worker deployed and Spicenet's Privy origin).
 - Owner yes needed, each separately: merge into main → push → deploy zolva-fund (first deploy creates the DNS) → set the env var and deploy pitwise.
 - DM 4 now names the subdomain, so Spicenet only has to add the origin once.
+
+- 2026-12-20: owner said "Yes, merge it". Merge only (no push, no deploy) handed to Development.

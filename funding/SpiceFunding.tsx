@@ -23,6 +23,7 @@ import { matchesExecutor, matchesPayer, separateWallet } from "./identity";
 const chainIds = fundingChains.map((chain) => chain.id);
 const rpcOverrides = Object.fromEntries(fundingChains.map((chain) => [chain.id, chain.rpcUrls.default.http[0]]));
 // Set production before the first child reads the SDK's shared transport.
+const paused = "Spice Flow funding is unavailable. You can still fund manually in Studio.";
 const apiUrl = "https://tx-submission-api.spicenet.io";
 relayerService.setBaseUrl(apiUrl);
 
@@ -205,7 +206,9 @@ function FundingSession(props: FundingProps) {
       if (!await leaveAccount()) return setError(reconnect);
       requirePayer();
       const message = await generateSiweMessage({ address: getAddress(payer), chainId: `eip155:${chainId}` });
-      if (await checkStudio(props, "review") !== true || !props.valid()) throw new Error();
+      const permission = await checkStudio(props, "review");
+      if (permission === "paused") return setError(paused);
+      if (permission !== true || !props.valid()) throw new Error();
       requirePayer();
       const signature = await signMessageAsync({ account: payer, message });
       requirePayer();
@@ -297,7 +300,9 @@ function FundingSession(props: FundingProps) {
       setBusy(true);
       setError("");
       try {
-        if (await checkStudio(props, "review") !== true || !props.valid()) throw new Error();
+        const permission = await checkStudio(props, "review");
+        if (permission === "paused") return setError(paused);
+        if (permission !== true || !props.valid()) throw new Error();
         requirePayer();
         await createWallet();
       } catch {
@@ -412,6 +417,7 @@ function FundingForm(props: FundingProps & FundingAccount & {
       if (!need || !active.current || !props.valid() || review.current) throw new Error("Check the original payment before funding.");
       const original = { executor, usdg: status.usdg + need.usdg, eth: status.eth + need.gas };
       const channel = await checkStudio(props, "review", original);
+      if (channel === "paused") throw new Error(paused);
       if (!(channel instanceof MessagePort)) {
         refresh();
         throw new Error("Reopen funding from Agent Studio.");

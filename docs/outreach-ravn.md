@@ -149,3 +149,8 @@ TG reply draft (optional, one message):
   - 0.1 SOL -> 5.53 USDG, Layerswap, ETA ~8 s
   - So our 10 USDG minimum is about 0.00023 BTC or 0.18 SOL. A BTC deposit can take 30 min or more to settle (their docs), so the line under the links should say BTC is slower and to press Refresh after it lands.
   - Docs note: a failed BTC swap goes back to the refund address minus a refund fee; one that fails later may pay a stablecoin or the output token, sometimes on another chain, after up to 6 hours. Worth one short line ("if a swap fails, RAVN handles the refund") rather than silence.
+
+## 2026-12-20 status: the ball is with RAVN
+- Last messages: Freddy, 2026-12-18 08:17 UTC, "will keep you posted on the build"; our "got them, thank you" at 12:13 UTC.
+- Their docs still don't mention link params (changelog's latest entry is 2026-12-16, and the app's link params may not show there anyway).
+- Plan: no nudge yet. If it's still quiet on 2026-12-23, send one light, value-first message (the quote findings) with no question about the timeline.

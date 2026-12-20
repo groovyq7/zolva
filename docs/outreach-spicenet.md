@@ -128,3 +128,25 @@ Sources: X API (their timeline, third-party posts, PARE's posts), web search (To
 - The owner sent 4 of the 5 messages (go ahead, funding first, PR on our repo, ask if unclear). The hard-lines message was not sent. Spicenet: "got it!"
 - PR check (gh, zolvaagent/zolva): no PR from Spicenet yet. The only open PR is a dependabot bump. Forks: `groovyq7/zolva` (pushed 2026-12-16 08:02 UTC, before their go-ahead; identical to main, no commits; anonymous account) and `nebulamji/zolva` (the closed ERC-1271 PR). Nothing to review yet.
 - 2026-12-18: the owner sent the hard-lines message. All 5 messages are now sent. Waiting for their PR.
+
+## 2026-12-20 12:31 WIB (05:31 UTC): Spicenet sent PR #10
+Their message: integration finished, tested with real funds (USDC on Ethereum → 10.000138 USDG + 0.00002 ETH in a Zolva wallet, in their private test environment). Scoped to funding; signer, application, limits and engine untouched; no approvals from the Zolva wallet; no backend changes; fees shown before confirm. "everything is enabled on our end, so you just need to review, merge and deploy."
+
+PR: https://github.com/zolvaagent/zolva/pull/10 (fork groovyq7/zolva, head bae0775; replaces #9, closed 2026-12-18). 33 files, +2096/-26. Full review brief for Development: shared notes `spicenet-pr10-review-brief.md` (not sent yet; owner's yes first).
+
+Our quick read (not a full review):
+- Good: the Zolva wallet only receives; no approvals from it; no new API or DB reads; signer, application gate, cap and engine files untouched; Studio re-reads balances from chain itself.
+- Not as agreed / needs a decision:
+  1. The checkout is a popup hosted by Spicenet at zolva.spicenet.io. The code in `funding/` is what they say they serve, but they can change it any time, so the money step runs on their page.
+  2. It is on by default after merge. Spicenet's `funding.json` switch turns it on; we'd want it opt-in on our side.
+  3. Payments pass through a separate "Funding wallet" that the user gets in Spicenet's own Privy app (EIP-7702). Leftovers can stay there, so recovery goes through Spice Flow.
+  4. It touches more than the funding step: logout behaviour, a new login cookie, the Studio form (all users) and launch-dialog checks.
+  5. It adds a prerelease dependency (`@spicenet-io/spiceflow-core@0.11.0-private-rpc.1`) plus wagmi, react-query, ox and esbuild, all for the checkout bundle they host.
+  6. Their own gaps: tested on their test Privy app; sign-in on our prod domains and recovery after a failed payout not verified.
+
+Holding reply (owner sends; no date):
+> thanks, that was fast! 🌶️
+
+> we're going through the PR now. it touches the money path so we'll take our time with it, and we'll come back with notes
+
+Not to send yet: change requests. Wait for Development's review, then draft them.

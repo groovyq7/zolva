@@ -90,3 +90,8 @@ They said yes. It's Development's call (session zolva-dev) and needs the owner's
 1. Owner sends the reply and shares our CSV via a link.
 2. When their CSV arrives: diff it against our Lighter copy (closes and funding per hour), then compute the joint numbers with the method above.
 3. Once both sides agree on the numbers: draft the joint post for the X session (no trading advice, results stated plainly).
+
+## Stockpit posted the joint numbers (2026-12-20 14:08 UTC)
+https://x.com/stockpithq/status/2134652037572763743, with a video. Their CSV never reached us; they posted after we shared ours. Their numbers: half the time within 0.07%, max 0.22%, with NYSE closed 0.063% vs 0.079% open.
+Our check (same 720 hours; our token closes against our own Lighter pull): median 0.073% and max 0.214% match. Open-hours mean 0.079% matches exactly. Closed hours 0.075% in ours vs their 0.063%: the same direction, a smaller difference (probably a slightly different perp price). Nothing to correct publicly.
+Owner wants a quote with a video and Stockpit's logo. Handed to the X session (zolva-x) with these numbers and the 20→23 Nov weekend (+26.44% token vs +26.48% perp while Nasdaq was shut).

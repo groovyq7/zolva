@@ -3,7 +3,7 @@
 import { getEmbeddedConnectedWallet, useCreateWallet, usePrivy, useLoginWithSiwe, useWallets } from "@privy-io/react-auth";
 import { assetPositionId, getBestUniV3ExactOutputQuote, relayerService, SpiceFlowProvider, UNIV3_ROBINHOOD_CONFIG, useSpiceSupply, type Asset } from "@spicenet-io/spiceflow-ui";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { formatEther, formatUnits, getAddress, type Address } from "viem";
 import { createConfig, http, injected, useAccount, useConfig, useConnect, useDisconnect, useSignMessage, WagmiProvider } from "wagmi";
 import { getAccount } from "wagmi/actions";
@@ -15,6 +15,8 @@ import { canFundWith, fundingCalls, fundingToken, hasUnresolvedDelivery, shortfa
 import { fundingChains } from "@/lib/live/funding-chains";
 import { WETH } from "@/lib/swap-zolva";
 
+import { FundingFees } from "./FundingFees";
+import { reviewFundingFees } from "./fees";
 import { matchesExecutor, matchesPayer, separateWallet } from "./identity";
 
 const chainIds = fundingChains.map((chain) => chain.id);
@@ -38,6 +40,7 @@ function quoteGas(amountOut: bigint, feeTiers = UNIV3_ROBINHOOD_CONFIG.feeTiers)
   });
 }
 
+type FundingAccount = { payer: Address; executor: Address };
 type FundingProps = { owner: Address; targetUsd: number; port: MessagePort; valid: () => boolean };
 type Balance = Awaited<ReturnType<typeof fundingBalance>>;
 
@@ -74,6 +77,10 @@ export default function SpiceFunding(props: FundingProps) {
 
 function FundingSession(props: FundingProps) {
   const { authenticated, ready, user, logout } = usePrivy();
+  // Keep the checkout attached to its original wallets even if the extension
+  // changes accounts. Keep the same SDK instance for pending payment recovery.
+  const [bound, setBound] = useState<(FundingAccount & { checkOnly?: boolean }) | null>(null);
+  const bind = useCallback((account: FundingAccount) => setBound(previous => previous ?? account), []);
   const { createWallet } = useCreateWallet();
   const { generateSiweMessage, loginWithSiwe } = useLoginWithSiwe();
   const config = useConfig();
@@ -100,10 +107,36 @@ function FundingSession(props: FundingProps) {
     retry: 1, refetchOnWindowFocus: false, refetchOnReconnect: false, staleTime: Infinity,
   });
 
-  const disconnectPayer = () => {
+  // A reopened popup can still have a Privy session for the original
+  // payment. Check that account before letting a different payer replace it.
+  const leaveAccount = async () => {
+    if (!authenticated) return true;
+    if (!walletReady || !user) return false;
+    const prior = user.linkedAccounts.find(a => a.type === "wallet" && a.chainType === "ethereum" && a.walletClientType === "privy");
+    if (prior?.type === "wallet") {
+      const address = prior.address.toLowerCase() as Address;
+      if (!separateWallet(address, props.owner) || (wallet && address !== wallet)) return false;
+      const signal = AbortSignal.timeout(15_000);
+      const pending = await relayerService.getWalletActions(address, { pendingOnly: true, signal });
+      if (pending.length || await hasUnresolvedDelivery(relayerService, address, signal)) return false;
+    }
+    requirePayer();
+    await logout();
+    return true;
+  };
+  const reconnect = "Reconnect your original paying wallet to check its payment before switching accounts.";
+  const disconnectPayer = async () => {
+    if (busy || bound) return;
+    setBusy(true);
     setError("");
-    disconnect();
-    if (authenticated) void logout().catch(() => setError("Reopen funding to switch wallets."));
+    try {
+      if (await leaveAccount()) disconnect();
+      else setError(reconnect);
+    } catch {
+      setError(reconnect);
+    } finally {
+      setBusy(false);
+    }
   };
 
   // The only ownership signature is from the separate source wallet. Zolva's
@@ -113,7 +146,8 @@ function FundingSession(props: FundingProps) {
     setBusy(true);
     setError("");
     try {
-      if (authenticated) await logout();
+      if (!await leaveAccount()) return setError(reconnect);
+      requirePayer();
       const message = await generateSiweMessage({ address: getAddress(payer), chainId: `eip155:${chainId}` });
       if (await checkStudio(props, "review") !== true || !props.valid()) throw new Error();
       requirePayer();
@@ -127,16 +161,41 @@ function FundingSession(props: FundingProps) {
     }
   };
 
-  if (balance.isError) return <button type="button" onClick={() => void balance.refetch()}>Try checking balances again</button>;
-  if (!ready || !balance.data) return <span role="status">Checking your wallet…</span>;
-  if (!payer) return (
+  if (!balance.data && balance.isError) return <button type="button" onClick={() => void balance.refetch()}>Try checking balances again</button>;
+  if (!balance.data) return <span role="status">Checking your wallet…</span>;
+  const status = balance.data;
+  const connectButton = (
     <>
-      <p>Connect the browser wallet you want to pay from. Your Zolva wallet only receives USDG and ETH.</p>
       <button type="button" className="button button--primary" disabled={busy || connect.isPending}
         onClick={() => { setError(""); connect.connect({ connector: connect.connectors[0] }); }}>
         {connect.isPending ? "Connecting…" : "Connect paying wallet"}
       </button>
       {connect.error && <span role="alert">Open this page in a browser with a wallet and try again.</span>}
+    </>
+  );
+  const form = (account: FundingAccount, interrupted?: ReactNode) => (
+    <SpiceFlowProvider key={account.payer + account.executor} network="mainnet" mode="7702" appName="Zolva" supportedChainIds={chainIds}
+      apiUrl={apiUrl} rpcOverrides={rpcOverrides}>
+      <FundingForm {...props} {...account} bind={bind} bound={!!bound} interrupted={interrupted} checkOnly={!!bound?.checkOnly}
+        switching={busy} switchError={error} status={status} refresh={() => void balance.refetch()} disconnectPayer={disconnectPayer} />
+    </SpiceFlowProvider>
+  );
+  if (bound) {
+    const matches = ready && authenticated && user && walletReady && wallet === bound.executor && payer === bound.payer &&
+      matchesExecutor(user, props.owner, payer, wallet);
+    // Once interrupted, this window may reconcile the original payment only.
+    // An empty backend list is not proof that an in-flight request failed.
+    if (!matches && !bound.checkOnly) setBound({ ...bound, checkOnly: true });
+    return form(bound, matches ? null : <>
+      <p role="alert">Reconnect your original paying wallet {shortAddress(bound.payer)} to check delivery. Do not send another payment.</p>
+      {!payer && connectButton}
+    </>);
+  }
+  if (!ready) return <span role="status">Checking your wallet…</span>;
+  if (!payer) return (
+    <>
+      <p>Connect the browser wallet you want to pay from. Your Zolva wallet only receives USDG and ETH.</p>
+      {connectButton}
     </>
   );
   const changeWallet = <button type="button" className="text-link" disabled={busy} onClick={disconnectPayer}>Disconnect paying wallet</button>;
@@ -186,15 +245,20 @@ function FundingSession(props: FundingProps) {
   if (!wallet || !matchesExecutor(user, props.owner, payer, wallet)) {
     return <><span role="alert">Could not verify a separate funding wallet. Reconnect your paying wallet.</span>{changeWallet}</>;
   }
-  return (
-    <SpiceFlowProvider key={payer + wallet} network="mainnet" mode="7702" appName="Zolva" supportedChainIds={chainIds}
-      apiUrl={apiUrl} rpcOverrides={rpcOverrides}>
-      <FundingForm {...props} payer={payer} executor={wallet} status={balance.data} refresh={() => void balance.refetch()} disconnectPayer={disconnectPayer} />
-    </SpiceFlowProvider>
-  );
+  return form({ payer, executor: wallet });
 }
 
-function FundingForm(props: FundingProps & { status: Balance; executor: Address; payer: Address; disconnectPayer: () => void; refresh: () => void }) {
+function FundingForm(props: FundingProps & FundingAccount & {
+  status: Balance;
+  bind: (account: FundingAccount) => void;
+  bound: boolean;
+  interrupted?: ReactNode;
+  checkOnly: boolean;
+  switching: boolean;
+  switchError: string;
+  disconnectPayer: () => void;
+  refresh: () => void;
+}) {
   const { status, targetUsd, refresh, owner, executor } = props;
   const active = useRef(true);
   useEffect(() => {
@@ -202,7 +266,7 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
     return () => { active.current = false; };
   }, []);
   const [confirmed, setConfirmed] = useState(false);
-  const { payer } = props;
+  const { payer, bind } = props;
   const config = useConfig();
   const [target, setTarget] = useState(() => String(targetUsd));
   const need = shortfall(target, status.usdg.toString(), status.eth.toString(), 0.00002);
@@ -236,13 +300,14 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
     queryFn: ({ signal }) => hasUnresolvedDelivery(relayerService, executor, signal),
   });
   const flow = useSpiceSupply({
-    enabled: !!need && amount > 0n && (!gas || !!purchase),
+    enabled: !props.interrupted && !!need && amount > 0n && (!gas || !!purchase),
     destinationToken: fundingToken, recipient: owner, amountDirection: "output", paymentAmount, maxSlippage: 0.005,
     selectedAsset: source && (!gas || purchase) ? { asset: source, amount: paymentAmount } : null,
     includeExternalWalletAssets: true,
     includeCrossChainEmbeddedAssets: true,
     buildActionCalls: (total, context) => fundingCalls(owner, executor, need?.usdg ?? 0n, gas, purchase, total, context),
     beforeSubmit: async ({ feeQuote, selectedAsset }) => {
+      if (props.checkOnly || props.interrupted) throw new Error("Check the original payment before funding.");
       // Recheck the reviewed pool before any source funding. Never widen the cap.
       const [current, price, prior] = await Promise.all([
         fundingBalance(owner),
@@ -260,7 +325,8 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
         throw new Error("Gas quote changed. Select an asset to review the new amount.");
       }
       if (!selectedAsset || !source || assetPositionId(selectedAsset.asset) !== assetPositionId(source) ||
-        !canFundWith(selectedAsset.asset, owner, payer, executor) || !feeQuote?.sourceSpendCap ||
+        !canFundWith(selectedAsset.asset, owner, payer, executor) || !feeQuote || feeQuote !== flow.feeQuote ||
+        !reviewFundingFees(selectedAsset.asset, feeQuote, executor) ||
         feeQuote.actionDefinition?.context.executorAddress?.toLowerCase() !== executor ||
         feeQuote.actionDefinition?.context.beneficiary?.toLowerCase() !== owner.toLowerCase() ||
         feeQuote.destinationAmount !== amount) {
@@ -281,7 +347,10 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
   });
 
   const { assets, fees, quote, status: progress } = flow;
-  const busy = progress.pending || progress.isExecuting || progress.finalizing || !!progress.finalizationError || progress.submissionStatus === "unknown";
+  const busy = props.switching || progress.pending || progress.isExecuting || progress.finalizing || !!progress.finalizationError || progress.submissionStatus === "unknown";
+  useLayoutEffect(() => {
+    if (progress.pending || delivery.data) bind({ payer, executor });
+  }, [progress.pending, delivery.data, bind, payer, executor]);
   const pending = useRef(false);
   const executing = useRef(false);
   const { refetch: checkDelivery } = delivery;
@@ -317,6 +386,7 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
     };
   }, [assets.error, assets.refreshing, busy, refreshWalletAssets]);
 
+  if (props.interrupted) return props.interrupted;
   if (confirmed) return (
     <>
       <strong role="status">Funding confirmed</strong>
@@ -326,7 +396,7 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
   );
 
   if (need && (need.usdg || need.gas) && !progress.isExecuting && !progress.finalizing && !progress.finalizationError &&
-    (delivery.data || delivery.isError || progress.pending)) {
+    (delivery.data || delivery.isError || progress.pending || (progress.submissionStatus === "unknown" && props.checkOnly))) {
     return (
       <>
         <strong>Funding wallet · {shortAddress(executor)}</strong>
@@ -348,6 +418,23 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
     );
   }
 
+  if (props.checkOnly) return (
+    <>
+      <p role="status">{progress.finalizationError
+        ? "Verifying delivery. Check both balances again before making another deposit."
+        : "Your wallet changed during funding. Check the original payment before sending again."}</p>
+      <span>{usdg(status.usdg)} and {formatEther(status.eth)} ETH in your Zolva wallet</span>
+      <button type="button" className="text-link" disabled={delivery.isFetching || progress.finalizing} onClick={() => {
+        void checkDelivery();
+        if (progress.finalizationError) flow.retryFinalization();
+        else void flow.refreshStatus();
+        // The SDK can retire a finalization callback when the wallet changes.
+        // Always refresh Studio's chain balances independently of that callback.
+        refresh();
+      }}>Check delivery</button>
+    </>
+  );
+
   if (!need) {
     return <Target target={target} change={setTarget} error="Enter at least 10 USDG with up to six decimal places." />;
   }
@@ -365,16 +452,17 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
   // While signing, the SDK retains the submitted quote even if an RPC read
   // removes the source from the list of spendable assets.
   const payment = progress.isExecuting ? source : selected;
-  const fee = progress.isExecuting ? flow.feeQuote?.preview : fees.preview;
-  const cap = progress.isExecuting ? flow.feeQuote?.sourceSpendCap : fees.sourceSpendCap;
-  const reviewed = selected && fee && cap && fees.ready && !gasQuote.isFetching && flow.feeQuote?.destinationAmount === amount;
+  const feeReview = payment && flow.feeQuote ? reviewFundingFees(payment, flow.feeQuote, executor) : null;
+  const reviewed = selected && feeReview && fees.ready && !gasQuote.isFetching && flow.feeQuote?.destinationAmount === amount;
+  const invalidFee = selected && fees.ready && flow.feeQuote && !feeReview;
   const error = progress.error || fees.error || quote.quoteError || (!selected && assets.error);
   return (
     <>
       <strong>Funding wallet · {shortAddress(executor)}</strong>
       <p>{usdg(status.usdg)} and {formatEther(status.eth)} ETH in your Zolva wallet</p>
       <Target target={target} change={(value) => { setSource(null); setTarget(value); }} disabled={busy} />
-      <button type="button" className="text-link" disabled={busy} onClick={props.disconnectPayer}>Disconnect paying wallet</button>
+      {!props.bound && <button type="button" className="text-link" disabled={busy} onClick={props.disconnectPayer}>Disconnect paying wallet</button>}
+      {props.switchError && <span role="alert">{props.switchError}</span>}
       <div className="wallet-funding__pair">
         <label>
           From network
@@ -408,16 +496,9 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
       </div>
       {purchase && <span>USDG converted to native ETH · up to {usdg(purchase.maximum)}</span>}
       {gasQuote.isError && <button type="button" className="text-link" disabled={busy} onClick={() => void gasQuote.refetch()}>Gas quote unavailable. Try again</button>}
-      {payment && fee && cap && (progress.isExecuting || (!busy && reviewed)) && (
+      {feeReview && (progress.isExecuting || (!busy && reviewed)) && (
         <>
-          <div className="fees">
-            <span>Spicenet fee <b>{formatUnits(fee.spicenetFee, fee.decimals)} {fee.symbol}</b></span>
-            <span>Network fee <b>{formatUnits(fee.gasFee, fee.decimals)} {fee.symbol}</b></span>
-            {!!fee.bridgeFee && <span>Bridge fee <b>{formatUnits(fee.bridgeFee, fee.decimals)} {fee.symbol}</b></span>}
-            <span>Routing and network fees <b>{formatUnits(fee.totalFee ?? fee.gasFee + fee.spicenetFee + (fee.bridgeFee ?? 0n), fee.decimals)} {fee.symbol}</b></span>
-          </div>
-          <strong>Pay up to {formatUnits(cap, payment.decimals)} {payment.symbol} from {shortAddress(payment.owner ?? owner)}</strong>
-          {payment.location === "external" && <span className="muted">Your browser wallet sends funds to your Spice Flow wallet {shortAddress(executor)}. Source network gas is extra.</span>}
+          <FundingFees review={feeReview} executor={executor} />
           <span className="muted">Smart wallet delegation (EIP-7702) can persist on your Spice Flow wallet. Your Zolva wallet grants no approvals. Funding does not start trading.</span>
         </>
       )}
@@ -425,6 +506,7 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
         {progress.finalizationError ? "Verifying delivery. Check both balances again before making another deposit." :
           progress.recoveryError ? "Unable to check pending funding. No new payment will be sent." :
           busy ? progress.statusMsg || "Funding pending…" :
+          invalidFee ? "Cannot verify fee payment. Choose another asset." :
           flow.amount.isInsufficientBalance ? "Insufficient balance including fees." :
           error ? <span className="field-error">{error}</span> :
           progress.recoveryChecking || delivery.isLoading ? "Checking for pending funding…" :
@@ -435,7 +517,10 @@ function FundingForm(props: FundingProps & { status: Balance; executor: Address;
       ) : progress.recoveryError ? (
         <button type="button" className="text-link" onClick={() => void flow.refreshStatus()}>Check pending funding</button>
       ) : (
-        <button className="button button--primary" type="button" disabled={delivery.data !== false || delivery.isFetching || !reviewed || busy || !flow.canExecute} onClick={() => void flow.submit()}>
+        <button className="button button--primary" type="button" disabled={delivery.data !== false || delivery.isFetching || !reviewed || busy || !flow.canExecute} onClick={() => {
+          bind({ payer, executor });
+          void flow.submit();
+        }}>
           {busy ? "Funding pending…" : "Confirm funding"}
         </button>
       )}

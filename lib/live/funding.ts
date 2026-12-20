@@ -1,4 +1,3 @@
-import { SPICENET_NATIVE_CHAIN_ID } from "@spicenet-io/spiceflow-core";
 import type { Asset, BuildActionCallsContext, Call, relayerService } from "@spicenet-io/spiceflow-ui";
 import { encodeAbiParameters, encodeFunctionData, encodePacked, erc20Abi, isAddress, parseAbi, parseAbiParameters, parseUnits, zeroAddress, type Address } from "viem";
 
@@ -12,16 +11,15 @@ type DeliveryService = Pick<typeof relayerService, "getWalletActions" | "getInte
 export async function hasUnresolvedDelivery(service: DeliveryService, owner: Address, signal: AbortSignal) {
   const actions = await service.getWalletActions(owner, { signal });
   for (const action of actions) {
-    if (!action.autoContinue || action.status !== "error" || action.intents.length !== 1) continue;
-    const { steps } = action.intents[0];
-    // A stopped payment can start with existing Spicenet credit or a source deposit.
-    const source = steps.length === 3 ? steps[0] : undefined;
-    const credit = steps.at(-2), payout = steps.at(-1);
-    if (![2, 3].includes(steps.length) || steps.some((step, index) => step.index !== index) ||
-      (source && (source.chainId === SPICENET_NATIVE_CHAIN_ID || source.status !== "success" || !source.transactionHash)) ||
-      credit?.chainId !== SPICENET_NATIVE_CHAIN_ID || credit.status !== "success" ||
-      payout?.chainId !== ROBINHOOD_CHAIN_ID || payout.status !== "error") continue;
-    if (await service.getIntentRecoveryStatus(action.actionId, 0, { signal }) === "unresolved") return true;
+    if (!action.autoContinue || action.status !== "error") continue;
+    const steps = action.intents[0]?.steps;
+    if (action.intents.length !== 1 || !steps?.length || steps.some((step, index) => step.index !== index)) {
+      throw new Error("Previous payment details are incomplete.");
+    }
+    if (steps.at(-1)?.chainId !== ROBINHOOD_CHAIN_ID) continue;
+    // A stopped route can still own a debit even if credit failed or the source hash is missing.
+    const recovery = await service.getIntentRecoveryStatus(action.actionId, 0, { signal });
+    if (recovery !== "completed" && recovery !== "cancelled") return true;
   }
   return false;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateFunding } from "@/lib/live/funding-session";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -55,6 +56,7 @@ export function WalletExport({ address, liveSigner }: { address: string; liveSig
     setError(null);
     try {
       await current.removeSigners(address);
+      invalidateFunding();
       const response = await fetch("/api/live/revoke", { method: "POST" });
       const body = (await response.json().catch(() => ({}))) as { paused?: number; error?: string };
       if (!response.ok) throw new Error(body.error ?? "Removing live trading failed.");

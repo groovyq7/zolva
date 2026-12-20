@@ -6,7 +6,7 @@ import { isAddress } from "viem";
 import { sameReview, type FundingReview } from "@/funding/recovery";
 import { fundingBalance } from "@/lib/live/funding-balance";
 import { currentFundingSession } from "@/lib/live/funding-session";
-import { fundingOrigin } from "@/lib/live/funding-origins";
+import { configuredFundingOrigin, fundingAvailable, fundingOrigin } from "@/lib/live/funding-origins";
 
 // Retain only the open review across popup reloads in this Studio document.
 // No browser storage, signing data or payment status. The SDK owns recovery.
@@ -20,12 +20,23 @@ type Props = {
 };
 
 export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props) {
-  const checkout = fundingOrigin(process.env.NEXT_PUBLIC_SPICE_FUNDING_ORIGIN, typeof window === "undefined" ? "" : window.location.origin);
+  const checkout = fundingOrigin(configuredFundingOrigin(), typeof window === "undefined" ? "" : window.location.origin);
   const [session, setSession] = useState<{ popup: Window; initialTarget: number } | null>(null);
   const popup = session?.popup;
   const initialTarget = session?.initialTarget;
   const [notice, setNotice] = useState("");
   const delivered = useEffectEvent(onDelivered);
+  const [available, setAvailable] = useState(false);
+  const [peerReview, setPeerReview] = useState(false);
+
+  useEffect(() => {
+    if (!checkout || !isAddress(owner) || typeof BroadcastChannel === "undefined" || !currentFundingSession(revision)) return;
+    let active = true;
+    void fundingAvailable(checkout).then(enabled => {
+      if (active) setAvailable(enabled);
+    });
+    return () => { active = false; };
+  }, [checkout, owner, revision]);
 
   useEffect(() => {
     if (!checkout || !isAddress(owner) || typeof BroadcastChannel === "undefined") return;
@@ -37,7 +48,10 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
     const views = new BroadcastChannel(`zolva-review:${key}:${revision ?? ""}`);
     let port: MessagePort | undefined;
     const forget = (review: FundingReview) => {
-      if (sameReview(review, openReviews.get(key))) openReviews.delete(key);
+      if (sameReview(review, openReviews.get(key))) {
+        openReviews.delete(key);
+        setPeerReview(false);
+      }
     };
     views.onmessage = ({ data }) => {
       if (!valid()) return;
@@ -51,6 +65,7 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
         (typeof data.actionId === "string" || typeof data.idempotencyKey === "string")) {
         // Keep this SDK reference if the other Studio closes before this popup.
         openReviews.set(key, data);
+        setPeerReview(true);
         port?.postMessage("check-delivery");
       }
     };
@@ -76,6 +91,13 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
         }
         if (data.type === "review") {
           const reply = ports[0];
+          // A checkout opened before a pause may still check its original delivery.
+          if (!data.resolved) {
+            const enabled = await fundingAvailable(checkout!);
+            if (!active || port !== port1 || popup?.closed || !valid()) return reply.postMessage(false);
+            setAvailable(enabled);
+            if (!enabled) return reply.postMessage("paused");
+          }
           if (data.resolved) {
             forget(data.resolved);
             views.postMessage({ resolved: data.resolved });
@@ -135,16 +157,19 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
 
   if (!checkout || !isAddress(owner) || typeof BroadcastChannel === "undefined") return null;
   if (!currentFundingSession(revision)) return <span role="status">Reload Studio to check your wallet before funding.</span>;
+  const canCheck = peerReview || openReviews.has(owner.toLowerCase());
+  if (!available && !popup && !canCheck) return null;
   const open = () => {
     if (!currentFundingSession(revision)) return setNotice("Reload Studio to check your wallet before funding.");
     if (popup && !popup.closed) return popup.focus();
+    if (!available && !openReviews.has(owner.toLowerCase())) return;
     const next = window.open(checkout, "_blank", "popup,width=490,height=780");
     setSession(next ? { popup: next, initialTarget: targetUsd } : null);
-    setNotice(next ? "Review the fees and confirm in Spice Flow." : "Allow pop-ups to open Spice Flow.");
+    setNotice(next ? (canCheck ? "Check the original payment in Spice Flow." : "Review the fees and confirm in Spice Flow.") : "Allow pop-ups to open Spice Flow.");
   };
   return (
     <>
-      <button type="button" className="button button--ghost" onClick={open}>{popup ? "View funding" : "Fund with Spice Flow"}</button>
+      <button type="button" className="button button--ghost" onClick={open}>{popup ? "View funding" : available ? "Fund with Spice Flow" : "Check delivery"}</button>
       {notice && <span className="muted" role="status">{notice}</span>}
     </>
   );

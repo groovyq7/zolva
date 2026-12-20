@@ -1,10 +1,12 @@
+import { configuredFundingOrigin } from "./funding-origins";
+
 // A public revision can only invalidate an old Studio view. It carries no
 // identity or credentials. The recipient still comes from the signed session.
 export const studioRevision = "zolva_studio_revision";
 let revisionUnavailable = false;
 
 export function invalidateFunding(changing = false) {
-  if (process.env.NEXT_PUBLIC_SPICE_FUNDING_ORIGIN) invalidateStudioSession(changing);
+  if (configuredFundingOrigin()) invalidateStudioSession(changing);
 }
 
 export function invalidateStudioSession(changing = false) {

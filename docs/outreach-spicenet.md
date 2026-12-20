@@ -193,8 +193,10 @@ We only ask Spicenet what only they can answer or do. **These replace the 6 chan
 > we'll take it from here: we'll host the checkout on our side and do a few small tweaks around how it's switched on in Studio. nothing you need to redo
 
 > a few quick questions when you have a sec:
-> - what's the 7702 delegate address, and is it audited or upgradeable?
+> - what's the 7702 delegate address?
 > - if some funds stay in the Spice Flow wallet, how does a user get them back?
 > - should we stay on spiceflow-core 0.11.0-private-rpc.1, and what does deposit-sdk do in the flow?
 
 > later we'll send you our checkout subdomain to add to your Privy app's allowed origins. a heads-up whenever the SDK or API changes would help a lot 🙌
+
+- 2026-12-20: owner: no audit questions (Zolva has no audit either). The 7702 question now only asks for the delegate address.

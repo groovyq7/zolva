@@ -36,3 +36,17 @@ Good. It's a free distribution door on our own chain, payment comes straight to 
 
 ## 2026-12-20: reply sent
 The owner sent the 5-message reply. The owner then asked for a tweet; it was handed to the X session (posts are drafted there). The tweet goes out only after Siro's test call is verified on chain and the listing is live.
+
+## 2026-12-20: test call verified, listing live
+- **Tx** 0x2e09cdcd…fc8213 (block 142663877, 14:41:36 UTC): status 1, 0.03 USDG from 0x77875ca3e5077493d8b2d4f273d7d4a740da70ad to our payTo. Verified via RPC.
+- **Their run:** NVDA + ETH, mean_reversion, 30 days. It lost to holding.
+- **Listing:** siroagent.com/api/discover?q=backtest returns our entry with `featured: "Zolva"`.
+  - Every claim is accurate: momentum/mean_reversion/custom, 1–3 markets, 1–30 days, 0.5% per fill (COST_RATE 0.005), refused requests not charged.
+  - icon and outputExample are null; we offer our logo.
+- **The X session is clear to post** (told the same day).
+
+### Reply (owner sends)
+> confirmed on our side ✅ 0.03 USDG landed, block 142663877
+> and honestly that's the best first result. a backtest that says "just hold" saved someone real money
+> the listing reads right, every line matches what the endpoint does. only thing missing is the icon, our square logo: zolvaagent.app/brand/mark-square/logo-zolva-black-1024.png
+> we'll share it on our side too 🙌

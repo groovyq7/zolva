@@ -152,3 +152,24 @@ Holding reply (owner sends; no date):
 Not to send yet: change requests. Wait for Development's review, then draft them.
 
 - 2026-12-20: with the owner's yes, the review brief for PR #10 went to Development (local_ea3c0b41). Waiting for their verdict and change list; then draft the change requests for Spicenet.
+
+## 2026-12-20: Development's verdict on PR #10: changes needed, don't merge as is
+Full result: shared notes `local_eec83ac2.../spicenet-pr10-review-result.md`. Static review only (deps not installed, tests not run).
+- All 5 of our findings confirmed. Finding 4 is worse than we thought: the revision cookie and BroadcastChannel run even with funding off, and the live launch is gated on that cookie for every live user. That's a regression risk.
+- New findings: the popup can send unlimited sync requests (each one is an RPC read); the overrides force an untested combination (spiceflow-ui built for core 0.10.3 + react 18); the lockfile pulls in @swapper-finance/deposit-sdk.
+- OK: no approvals from the Zolva wallet, no new API or DB reads, signer, cap, application gate and engine untouched.
+
+Owner decision open: accept a checkout hosted by Spicenet (with a version we can match), or host the reviewed build ourselves. Our recommendation: accept theirs with /version.json + a reproducible build. Hosting it ourselves means we'd own their SDK upgrades.
+
+Change-request DMs (owner sends; short messages):
+> thanks for the PR, really clean work, and the onchain test helps a lot 🙏 we went through it, a few changes before we can merge
+
+> first, activation: funding stays off until we switch it on from our side. funding.json can stay as your pause switch. and could the checkout (funding/ plus its deps) live in your repo? our PR would just keep the Studio side
+
+> could the hosted checkout show which commit it was built from (like a /version.json), from a reproducible build? that way we can match what's live to what we reviewed
+
+> on the Studio side: the revision cookie and session channel should only run when funding is on, with no rotation on a failed sign-in and no gate on the live launch when funding is off. the logout and form changes are good catches, but could they go in a separate PR with a short note on each?
+
+> for users: a line in the checkout about leftovers in the Spice Flow wallet and how to get them back, plus the 7702 delegate address (audited? upgradeable?)
+
+> and a few small ones: a stable spiceflow-core release without the version override (or why it's needed), what deposit-sdk does in the flow, a throttle on sync requests from the popup, and why Elysium is in the chain list. no rush on our side, happy to look again once it's updated

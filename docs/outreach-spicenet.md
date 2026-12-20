@@ -164,12 +164,14 @@ Owner decision open: accept a checkout hosted by Spicenet (with a version we can
 Change-request DMs (owner sends; short messages):
 > thanks for the PR, really clean work, and the onchain test helps a lot 🙏 we went through it, a few changes before we can merge
 
-> first, activation: funding stays off until we switch it on from our side. funding.json can stay as your pause switch. and could the checkout (funding/ plus its deps) live in your repo? our PR would just keep the Studio side
+> first, activation: funding stays off until we switch it on from our side. your funding.json can stay as a pause switch
 
-> could the hosted checkout show which commit it was built from (like a /version.json), from a reproducible build? that way we can match what's live to what we reviewed
+> we'd like to host the checkout ourselves, on a separate subdomain we control, built from the commit we reviewed. could funding/ get its own package.json so its deps stay out of our main app? when we're ready we'll share the subdomain for your Privy app's allowed origins, and a heads-up whenever the SDK or API changes would help a lot
 
 > on the Studio side: the revision cookie and session channel should only run when funding is on, with no rotation on a failed sign-in and no gate on the live launch when funding is off. the logout and form changes are good catches, but could they go in a separate PR with a short note on each?
 
 > for users: a line in the checkout about leftovers in the Spice Flow wallet and how to get them back, plus the 7702 delegate address (audited? upgradeable?)
 
 > and a few small ones: a stable spiceflow-core release without the version override (or why it's needed), what deposit-sdk does in the flow, a throttle on sync requests from the popup, and why Elysium is in the chain list. no rush on our side, happy to look again once it's updated
+
+- 2026-12-20: owner decision: **we host the checkout** (not Spicenet). DMs 2 and 3 above were rewritten for that: opt-in on our side, their funding.json stays a pause switch, and funding/ gets its own package.json. We build and deploy it on a separate subdomain we control; they add it to their Privy app's allowed origins. Tradeoff: we own SDK upgrades and need their heads-up on API changes. Development told.

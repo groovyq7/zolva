@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import type { PrivyHandle } from "@/components/ui/PrivyIsland";
 import { shortAddress } from "@/lib/format";
 import { hasInjectedWallet, signInWithWallet, WalletError } from "@/lib/wallet-client";
-import { invalidateFunding } from "@/lib/live/funding-session";
+import { invalidateStudioSession } from "@/lib/live/funding-session";
 import { track } from "@/lib/funnel";
 
 /**
@@ -110,11 +110,15 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
 
   const logout = useCallback(async () => {
     setSessionChanged(true);
-    invalidateFunding();
-    await fetch("/api/auth/logout", { method: "POST" });
+    invalidateStudioSession(true);
+    const response = await fetch("/api/auth/logout", { method: "POST" })
+      .catch(() => null)
+      .finally(() => invalidateStudioSession());
+    if (!response?.ok) return toast("Could not confirm logout. Reload and try again.");
     changes.current?.postMessage("changed");
     await privy.current?.logout().catch(() => {});
     setAddress(null);
+    setSessionChanged(false);
     toast("Logged out");
     router.push("/");
     router.refresh();
@@ -165,13 +169,13 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   };
 
   const onPrivyAccessToken = async (accessToken: string) => {
-    invalidateFunding(true);
+    invalidateStudioSession(true);
     const response = await fetch("/api/auth/privy", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ accessToken }),
     }).catch(() => null);
-    invalidateFunding();
+    invalidateStudioSession();
     const body = (await response?.json().catch(() => null)) as { address?: string; error?: string } | null;
     if (response?.ok && body?.address) return finishLogin(body.address);
     // Our session failed (blocked country, server error): end the Privy one too.

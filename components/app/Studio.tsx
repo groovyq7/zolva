@@ -1,6 +1,6 @@
 "use client";
 
-import { invalidateFunding } from "@/lib/live/funding-session";
+import { invalidateFunding, studioSessionChanged } from "@/lib/live/funding-session";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -206,7 +206,8 @@ export function Studio({
   const [mode, setMode] = useState<"paper" | "live">("paper");
   const [walletView, setWalletView] = useState<{ address: string | null; status: LiveStatusView | null } | null>(null);
   const setLiveStatus = useCallback((status: LiveStatusView | null) => setWalletView({ address, status }), [address]);
-  const liveStatus = walletView?.address === address && !sessionChanged ? walletView.status : null;
+  const staleSession = mode === "live" && !!address && (sessionChanged || (!!fundingOwner && fundingOwner !== address) || studioSessionChanged(fundingRevision));
+  const liveStatus = walletView?.address === address && !staleSession ? walletView.status : null;
   const [liveCapital, setLiveCapital] = useState(50);
   const live = mode === "live";
   const liveCap = liveStatus ? Math.max(10, Math.min(liveStatus.maxCapitalUsd, Math.floor(liveStatus.usdg))) : 100;
@@ -355,11 +356,12 @@ export function Studio({
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const launchRef = useRef<HTMLDialogElement>(null);
-  const [launch, setLaunch] = useState<{ capital?: number; busy: boolean; error: string | null; terms: boolean; residence: boolean; risk: boolean }>({ busy: false, error: null, terms: false, residence: false, risk: false });
+  const [launch, setLaunch] = useState<{ owner?: string | null; revision?: string; capital?: number; busy: boolean; error: string | null; terms: boolean; residence: boolean; risk: boolean }>({ busy: false, error: null, terms: false, residence: false, risk: false });
 
   // A checkout balance update must never raise the amount being approved.
   const launchCapital = launch.capital ?? agentCapital;
-  const launchBlocked = live && (!liveReady(liveStatus) || launchCapital < 10 || launchCapital > liveCap);
+  const staleLaunch = staleSession || (!!launch.owner && (launch.owner !== address || launch.revision !== fundingRevision));
+  const launchBlocked = live && (staleLaunch || !liveReady(liveStatus) || launchCapital < 10 || launchCapital > liveCap);
 
   const openLaunch = () => {
     setShowErrors(true);
@@ -369,7 +371,7 @@ export function Studio({
       return;
     }
     const show = () => {
-      setLaunch({ capital: agentCapital, busy: false, error: null, terms: false, residence: false, risk: false });
+      setLaunch({ owner: address, revision: fundingRevision, capital: agentCapital, busy: false, error: null, terms: false, residence: false, risk: false });
       launchRef.current?.showModal();
     };
     track("launch_click", address ? undefined : "logged_out");
@@ -395,12 +397,17 @@ export function Studio({
     if (!address || !resumeLaunch.current) return;
     resumeLaunch.current = false;
     clearDraft();
-    setLaunch({ capital: agentCapital, busy: false, error: null, terms: false, residence: false, risk: false });
+    setLaunch({ owner: address, revision: fundingRevision, capital: agentCapital, busy: false, error: null, terms: false, residence: false, risk: false });
     launchRef.current?.showModal();
-  }, [address, agentCapital]);
+  }, [address, agentCapital, fundingRevision]);
 
   const submitLaunch = async () => {
     if (launchBlocked) return;
+    // The cookie can change after the last render, before the tab gets a login notification.
+    if (live && studioSessionChanged(fundingRevision)) {
+      setWalletView(null);
+      return;
+    }
     if (!launch.terms || !launch.residence || (live && !launch.risk)) {
       setLaunch((state) => ({ ...state, error: live ? "Please tick all three boxes to continue." : "Please tick both boxes to continue." }));
       return;
@@ -546,8 +553,8 @@ export function Studio({
                 </span>
               </label>
             </div>
-            {live && (sessionChanged
-              ? <p role="status">Your account changed in another tab. Reload Studio to check your wallet.</p>
+            {live && (staleSession
+              ? <p role="status">Your session changed. Reload Studio to check your wallet.</p>
               : <LiveSetup key={address} fundingOwner={fundingOwner} fundingRevision={fundingRevision} targetUsd={liveCapital} onStatus={setLiveStatus} />)}
           </div>
 
@@ -873,7 +880,8 @@ export function Studio({
             <div className="verdict">
               <i className={`ph ${liveReady(liveStatus) ? "ph-wallet" : "ph-warning-circle loss"}`} />
               <span>
-                {launchCapital > liveCap ? "Your available capital changed. Close this window and review your amount again." : liveReady(liveStatus)
+                {staleLaunch ? "Your session changed. Reload Studio to check your wallet." :
+                  launchCapital > liveCap ? "Your available capital changed. Close this window and review your amount again." : liveReady(liveStatus)
                   ? "One real money agent at a time. Stop it or sell its holdings from its page whenever you want."
                   : "Finish the real money steps first: allow Zolva, then fund your wallet with USDG and a little ETH."}
               </span>

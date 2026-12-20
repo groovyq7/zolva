@@ -1,8 +1,8 @@
 import type { Asset, BuildActionCallsContext, Call, relayerService } from "@spicenet-io/spiceflow-ui";
 import { encodeAbiParameters, encodeFunctionData, encodePacked, erc20Abi, isAddress, parseAbi, parseAbiParameters, parseUnits, zeroAddress, type Address } from "viem";
 
-import { ROBINHOOD_CHAIN_ID, USDG } from "./contracts.ts";
-import { UNIVERSAL_ROUTER, WETH } from "../swap-zolva.ts";
+import { ROBINHOOD_CHAIN_ID, USDG } from "../lib/live/contracts.ts";
+import { UNIVERSAL_ROUTER, WETH } from "../lib/swap-zolva.ts";
 
 export const fundingToken = { chainId: ROBINHOOD_CHAIN_ID, address: USDG, symbol: "USDG", decimals: 6 } as const;
 

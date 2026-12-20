@@ -128,3 +128,88 @@ Sources: X API (their timeline, third-party posts, PARE's posts), web search (To
 - The owner sent 4 of the 5 messages (go ahead, funding first, PR on our repo, ask if unclear). The hard-lines message was not sent. Spicenet: "got it!"
 - PR check (gh, zolvaagent/zolva): no PR from Spicenet yet. The only open PR is a dependabot bump. Forks: `groovyq7/zolva` (pushed 2026-12-16 08:02 UTC, before their go-ahead; identical to main, no commits; anonymous account) and `nebulamji/zolva` (the closed ERC-1271 PR). Nothing to review yet.
 - 2026-12-18: the owner sent the hard-lines message. All 5 messages are now sent. Waiting for their PR.
+
+## 2026-12-20 12:31 WIB (05:31 UTC): Spicenet sent PR #10
+Their message: integration finished, tested with real funds (USDC on Ethereum → 10.000138 USDG + 0.00002 ETH in a Zolva wallet, in their private test environment). Scoped to funding; signer, application, limits and engine untouched; no approvals from the Zolva wallet; no backend changes; fees shown before confirm. "everything is enabled on our end, so you just need to review, merge and deploy."
+
+PR: https://github.com/zolvaagent/zolva/pull/10 (fork groovyq7/zolva, head bae0775; replaces #9, closed 2026-12-18). 33 files, +2096/-26. Full review brief for Development: shared notes `spicenet-pr10-review-brief.md` (not sent yet; owner's yes first).
+
+Our quick read (not a full review):
+- Good: the Zolva wallet only receives; no approvals from it; no new API or DB reads; signer, application gate, cap and engine files untouched; Studio re-reads balances from chain itself.
+- Not as agreed / needs a decision:
+  1. The checkout is a popup hosted by Spicenet at zolva.spicenet.io. The code in `funding/` is what they say they serve, but they can change it any time, so the money step runs on their page.
+  2. It is on by default after merge. Spicenet's `funding.json` switch turns it on; we'd want it opt-in on our side.
+  3. Payments pass through a separate "Funding wallet" that the user gets in Spicenet's own Privy app (EIP-7702). Leftovers can stay there, so recovery goes through Spice Flow.
+  4. It touches more than the funding step: logout behaviour, a new login cookie, the Studio form (all users) and launch-dialog checks.
+  5. It adds a prerelease dependency (`@spicenet-io/spiceflow-core@0.11.0-private-rpc.1`) plus wagmi, react-query, ox and esbuild, all for the checkout bundle they host.
+  6. Their own gaps: tested on their test Privy app; sign-in on our prod domains and recovery after a failed payout not verified.
+
+Holding reply (owner sends; no date):
+> thanks, that was fast! 🌶️
+
+> we're going through the PR now. it touches the money path so we'll take our time with it, and we'll come back with notes
+
+Not to send yet: change requests. Wait for Development's review, then draft them.
+
+- 2026-12-20: with the owner's yes, the review brief for PR #10 went to Development (local_ea3c0b41). Waiting for their verdict and change list; then draft the change requests for Spicenet.
+
+## 2026-12-20: Development's verdict on PR #10: changes needed, don't merge as is
+Full result: shared notes `local_eec83ac2.../spicenet-pr10-review-result.md`. Static review only (deps not installed, tests not run).
+- All 5 of our findings confirmed. Finding 4 is worse than we thought: the revision cookie and BroadcastChannel run even with funding off, and the live launch is gated on that cookie for every live user. That's a regression risk.
+- New findings: the popup can send unlimited sync requests (each one is an RPC read); the overrides force an untested combination (spiceflow-ui built for core 0.10.3 + react 18); the lockfile pulls in @swapper-finance/deposit-sdk.
+- OK: no approvals from the Zolva wallet, no new API or DB reads, signer, cap, application gate and engine untouched.
+
+Owner decision open: accept a checkout hosted by Spicenet (with a version we can match), or host the reviewed build ourselves. Our recommendation: accept theirs with /version.json + a reproducible build. Hosting it ourselves means we'd own their SDK upgrades.
+
+Change-request DMs (owner sends; short messages):
+> thanks for the PR, really clean work, and the onchain test helps a lot 🙏 we went through it, a few changes before we can merge
+
+> first, activation: funding stays off until we switch it on from our side. your funding.json can stay as a pause switch
+
+> we'd like to host the checkout ourselves, on a separate subdomain we control, built from the commit we reviewed. could funding/ get its own package.json so its deps stay out of our main app? when we're ready we'll share the subdomain for your Privy app's allowed origins, and a heads-up whenever the SDK or API changes would help a lot
+
+> on the Studio side: the revision cookie and session channel should only run when funding is on, with no rotation on a failed sign-in and no gate on the live launch when funding is off. the logout and form changes are good catches, but could they go in a separate PR with a short note on each?
+
+> for users: a line in the checkout about leftovers in the Spice Flow wallet and how to get them back, plus the 7702 delegate address (audited? upgradeable?)
+
+> and a few small ones: a stable spiceflow-core release without the version override (or why it's needed), what deposit-sdk does in the flow, a throttle on sync requests from the popup, and why Elysium is in the chain list. no rush on our side, happy to look again once it's updated
+
+- 2026-12-20: owner decision: **we host the checkout** (not Spicenet). DMs 2 and 3 above were rewritten for that: opt-in on our side, their funding.json stays a pause switch, and funding/ gets its own package.json. We build and deploy it on a separate subdomain we control; they add it to their Privy app's allowed origins. Tradeoff: we own SDK upgrades and need their heads-up on API changes. Development told.
+
+## 2026-12-20: owner: "sebisa mungkin tidak menyusahkan mereka, kita saja yang banyak effort"
+The change list is no longer sent to Spicenet. We adapt their PR ourselves (Development, in a wip/ branch on top of their commits, keeping their authorship). That covers:
+- opt-in env var
+- checkout hosted by us, with funding/ getting its own package.json
+- the cookie and launch gate running only when funding is on
+- logout and form changes split out
+- the sync throttle
+- dropping Elysium
+- the leftover line in the UI
+
+We only ask Spicenet what only they can answer or do. **These replace the 6 change-request DMs above (don't send those).**
+
+> thanks for the PR, really clean work, and the onchain test helps a lot 🙏
+
+> we'll take it from here: we'll host the checkout on our side and do a few small tweaks around how it's switched on in Studio. nothing you need to redo
+
+> a few quick questions when you have a sec:
+> - what's the 7702 delegate address?
+> - if some funds stay in the Spice Flow wallet, how does a user get them back?
+> - should we stay on spiceflow-core 0.11.0-private-rpc.1, and what does deposit-sdk do in the flow?
+
+> one small thing on your side: could you add https://fund.zolvaagent.app to the allowed origins of your Privy app? that's where we'll host the checkout. and a heads-up whenever the SDK or API changes would help a lot 🙌
+
+- 2026-12-20: owner: no audit questions (Zolva has no audit either). The 7702 question now only asks for the delegate address.
+
+## 2026-12-20: Development adapted the PR (local branch wip/spice-funding, worktree .tmp/spice-funding)
+Spicenet's 4 commits (authorship kept) plus our 3abf94f, rebased on main. Not merged, pushed or deployed.
+- Off by default; on only when we set NEXT_PUBLIC_SPICE_FUNDING_ORIGIN. Spicenet's funding.json is only a pause switch.
+- Checkout at https://fund.zolvaagent.app, a static Worker `zolva-fund` (funding/wrangler.jsonc), with /version.json showing the live commit.
+- funding/ is its own package with its own lockfile; root package.json and lockfile are identical to main.
+- With funding off, login, logout and launch behave as on main. No rotation on a failed login. The logout and form changes are dropped.
+- Popup sync throttled to one read per 3s. Elysium removed. Leftover line added to the checkout.
+- Checks: root tsc, eslint and 896 tests pass; funding/ typecheck and 47 tests pass; the zolva-fund dry-run deploy works. Not verified: a logged-in live launch and the real funding flow (needs the Worker deployed and Spicenet's Privy origin).
+- Owner yes needed, each separately: merge into main → push → deploy zolva-fund (first deploy creates the DNS) → set the env var and deploy pitwise.
+- DM 4 now names the subdomain, so Spicenet only has to add the origin once.
+
+- 2026-12-20: owner said "Yes, merge it". Merge only (no push, no deploy) handed to Development.

@@ -42,6 +42,7 @@
     "supabase/functions",
     "prototype",
     "video",
-    "custom-worker.ts"
+    "custom-worker.ts",
+    "funding"
   ]
 }

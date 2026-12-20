@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import type { PrivyHandle } from "@/components/ui/PrivyIsland";
 import { shortAddress } from "@/lib/format";
 import { hasInjectedWallet, signInWithWallet, WalletError } from "@/lib/wallet-client";
-import { invalidateStudioSession } from "@/lib/live/funding-session";
+import { beginSessionChange, fundingEnabled } from "@/lib/live/funding-session";
 import { track } from "@/lib/funnel";
 
 /**
@@ -50,12 +50,13 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   const privyEnabled = Boolean(privyAppId);
   const router = useRouter();
   const [address, setAddress] = useState(initialAddress);
-  // Another tab can replace the session cookie. Invalidate that tab's old funding view
-  // without sending any wallet information or making another request.
+  // Spice Flow funding only (off unless NEXT_PUBLIC_SPICE_FUNDING_ORIGIN is set):
+  // another tab can replace the session cookie. Invalidate that tab's old funding
+  // view without sending any wallet information or making another request.
   const [sessionChanged, setSessionChanged] = useState(false);
   const changes = useRef<BroadcastChannel | null>(null);
   useEffect(() => {
-    if (typeof BroadcastChannel === "undefined") return;
+    if (!fundingEnabled() || typeof BroadcastChannel === "undefined") return;
     const channel = new BroadcastChannel("zolva-session");
     channel.onmessage = () => setSessionChanged(true);
     changes.current = channel;
@@ -109,16 +110,12 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   };
 
   const logout = useCallback(async () => {
-    setSessionChanged(true);
-    invalidateStudioSession(true);
-    const response = await fetch("/api/auth/logout", { method: "POST" })
-      .catch(() => null)
-      .finally(() => invalidateStudioSession());
-    if (!response?.ok) return toast("Could not confirm logout. Reload and try again.");
-    changes.current?.postMessage("changed");
+    const finish = beginSessionChange();
+    const response = await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    finish(true);
+    if (response?.ok) changes.current?.postMessage("changed");
     await privy.current?.logout().catch(() => {});
     setAddress(null);
-    setSessionChanged(false);
     toast("Logged out");
     router.push("/");
     router.refresh();
@@ -169,13 +166,13 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   };
 
   const onPrivyAccessToken = async (accessToken: string) => {
-    invalidateStudioSession(true);
+    const finish = beginSessionChange();
     const response = await fetch("/api/auth/privy", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ accessToken }),
     }).catch(() => null);
-    invalidateStudioSession();
+    finish(!!response?.ok);
     const body = (await response?.json().catch(() => null)) as { address?: string; error?: string } | null;
     if (response?.ok && body?.address) return finishLogin(body.address);
     // Our session failed (blocked country, server error): end the Privy one too.

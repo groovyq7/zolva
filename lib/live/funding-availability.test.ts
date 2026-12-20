@@ -1,22 +1,25 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { configuredFundingOrigin, fundingAvailable, fundingOrigin } from "./funding-origins";
-
-const host = "https://zolva.spicenet.io";
+import { checkoutOrigin as host, configuredFundingOrigin, fundingAvailable, fundingOrigin, spicenetSwitch } from "./funding-origins";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
 describe("Spicenet funding switch", () => {
-  it("requires no partner setting on the two approved production origins", () => {
-    vi.stubEnv("NEXT_PUBLIC_SPICE_FUNDING_ORIGIN", undefined);
+  it("stays off until Zolva opts in, then pairs only the two production origins", () => {
+    for (const value of [undefined, ""]) {
+      vi.stubEnv("NEXT_PUBLIC_SPICE_FUNDING_ORIGIN", value);
+      expect(configuredFundingOrigin()).toBeNull();
+      expect(fundingOrigin(configuredFundingOrigin(), "https://zolvaagent.app")).toBeNull();
+    }
+    vi.stubEnv("NEXT_PUBLIC_SPICE_FUNDING_ORIGIN", host);
     for (const studio of ["https://zolvaagent.app", "https://www.zolvaagent.app"]) {
       expect(fundingOrigin(configuredFundingOrigin(), studio)).toBe(host);
     }
     expect(fundingOrigin(configuredFundingOrigin(), "http://localhost:48766")).toBeNull();
     expect(fundingOrigin(configuredFundingOrigin(), "https://zolvaagent.app.example.org")).toBeNull();
-    vi.stubEnv("NEXT_PUBLIC_SPICE_FUNDING_ORIGIN", "");
+    vi.stubEnv("NEXT_PUBLIC_SPICE_FUNDING_ORIGIN", "https://zolva.spicenet.io");
     expect(fundingOrigin(configuredFundingOrigin(), "https://zolvaagent.app")).toBeNull();
   });
 
@@ -28,7 +31,7 @@ describe("Spicenet funding switch", () => {
     expect(await fundingAvailable(host)).toBe(true);
     expect(await fundingAvailable(host)).toBe(false);
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request).toHaveBeenCalledWith(host + "/funding.json", {
+    expect(request).toHaveBeenCalledWith(spicenetSwitch, {
       credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",
       redirect: "error", signal: expect.any(AbortSignal),
     });

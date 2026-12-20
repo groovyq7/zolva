@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { isAddress } from "viem";
 
-import { sameReview, type FundingReview } from "@/funding/recovery";
+import { sameReview, type FundingReview } from "@/lib/live/funding-review";
 import { fundingBalance } from "@/lib/live/funding-balance";
 import { currentFundingSession } from "@/lib/live/funding-session";
 import { configuredFundingOrigin, fundingAvailable, fundingOrigin } from "@/lib/live/funding-origins";
@@ -11,6 +11,9 @@ import { configuredFundingOrigin, fundingAvailable, fundingOrigin } from "@/lib/
 // Retain only the open review across popup reloads in this Studio document.
 // No browser storage, signing data or payment status. The SDK owns recovery.
 const openReviews = new Map<string, FundingReview>();
+// The checkout can ask Studio to re-read balances. Reuse one chain read for this
+// long so a busy or misbehaving popup cannot flood the public RPC.
+const balanceReuseMs = 3_000;
 
 type Props = {
   owner: string;
@@ -76,6 +79,16 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
       setNotice("Your session changed. Reload Studio to check your wallet.");
     };
     let active = true;
+    let lastRead: { at: number; read: ReturnType<typeof fundingBalance> } | null = null;
+    const readBalance = () => {
+      if (!lastRead || Date.now() - lastRead.at > balanceReuseMs) {
+        const read = fundingBalance(recipient);
+        // A failed read is never reused.
+        read.catch(() => { if (lastRead?.read === read) lastRead = null; });
+        lastRead = { at: Date.now(), read };
+      }
+      return lastRead.read;
+    };
     function receive(event: MessageEvent) {
       if (event.source !== popup || event.origin !== checkout || event.data !== "spice-funding-ready-v2") return;
       if (!valid()) return stop();
@@ -126,7 +139,7 @@ export function WalletFunding({ owner, revision, targetUsd, onDelivered }: Props
         if (data.type !== "delivered" && data.type !== "sync") return;
         // The checkout can request a refresh, never supply a balance or start an agent.
         try {
-          const { usdg, eth } = await fundingBalance(recipient);
+          const { usdg, eth } = await readBalance();
           if (!active || port !== port1) return;
           if (!valid()) return stop();
           delivered(usdg, eth);

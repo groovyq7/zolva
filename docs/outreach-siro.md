@@ -33,3 +33,6 @@ Good. It's a free distribution door on our own chain, payment comes straight to 
 > all four paid calls (backtest, scan, two vol trend signals) with prices are here: zolvaagent.app/api/x402/v1, docs at zolvaagent.app/docs/premium-api. bad input gets a 400 before any quote, so a typo costs nothing
 > one heads up: we're on x402 v1, exact scheme. if your client only speaks v2, tell us and we'll look at it
 > once your test call lands we'll check it on our side, then happy to see it listed
+
+## 2026-12-20: reply sent
+The owner sent the 5-message reply. The owner then asked for a tweet; it was handed to the X session (posts are drafted there). The tweet goes out only after Siro's test call is verified on chain and the listing is live.

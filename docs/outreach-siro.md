@@ -1,32 +1,35 @@
-# Outreach: Siro (siroagent.com), 2026-12-01
+# Outreach: Siro (@siro_agent)
 
-- What it is: a marketplace of pay-per-call tools for AI agents over x402 (67 tools from $0.001). The price is quoted first, and payment settles only when a result comes back. Rails: USDG on Robinhood Chain, or USDC on Base, Arbitrum and Polygon. Public ledger at /api/ledger.
-- **Baseline stats (2026-12-01, /api/stats): 174 paid calls, $18.06 volume, 14 payers.**
-- Listing is self-serve (siroagent.com/sell), and Siro takes no cut:
-  1. Publish `/.well-known/siro.json` with `{ "payTo": "0x..." }`.
-  2. Fill in the form: endpoint, price, input fields. Siro sends a test call with the header `x-siro-test: 1`.
-  3. Our API must reject calls without `x-siro-secret`, accept POST JSON, and answer with 2xx JSON within 60 s (1 MB max).
-  4. Buyers pay our payout address directly.
-- Work for us: Development builds a small wrapper endpoint (backtest and market scan), the well-known file, and stores the secret. The owner picks the payout wallet (never 0x235c).
-- Decision (owner, 2026-12-01): OK in principle, but **wait about 2 days and re-check their traction first** (the project is young). Re-check about 2026-12-03 against the baseline above, and compare with Wafermap's reply.
-- Contacts: X @siro_agent (154 followers, created 2026-10-29, DMs open), Telegram t.me/siroagent_chat, info@siroagent.com, GitHub github.com/siroagent/siro. Token CA 0x4471…8497.
-- Owner (2026-12-01): DM first anyway; listing can still wait for the re-check.
+## 2026-12-20: inbound DM (message request, sent Thu Dec 17)
+They proposed that Siro be another door to our x402 backtest:
+- Agents come to Siro for models, images and on-chain data.
+- Siro's discovery points agents to outside x402 services, and the agents pay Zolva directly at our price. Siro takes no cut.
+- Siro runs one paid call itself first, then lists us with our docs.
+- They asked whether to start with the backtest or the market scan.
 
-## DM (draft, the owner sends it)
-> Hey Siro team, "no result, no charge" is a great rule for agents.
->
-> We're Zolva, trading agents on Robinhood Chain. We'd like to list two of our tools on Siro: a strategy backtest and a market scan of every stock token, paid in USDG on Robinhood Chain. Your Sell flow looks straightforward, so we'd set it up ourselves.
->
-> Before we do: is there anything you'd like the backtest to return, so it fits how Siro agents use tools? Happy to shape it around that.
+### Research
+- **Product:** "Super Intelligence Router", an x402 router on Robinhood Chain (siroagent.com, joined X Oct 2026, 317 followers).
+  - 72 tools with fixed USD prices quoted before signing.
+  - Paid in USDG on Robinhood Chain or USDC on Base, Solana, Arbitrum and Polygon.
+  - Ways in: remote MCP, CLI with capped wallets (default $0.10 a call, $1 a day), OpenAPI.
+  - Settles only after a result, and lists failed calls publicly (/api/failures). Looks like a real, careful product.
+- **Discovery already lists Robinhood Chain projects:** scroogexchange (rug scan), octio, PrivateOmen, flopx, TensorGrid.
+- **$SIRO token** (0x4471…8497, Uniswap on Robinhood Chain, pool created Nov 30): mcap about $12.5K, liquidity about $8.6K.
+  - Marketing leans on the token: holder discounts on Siro tools, weekly buy-and-burn, 15M $SIRO rewards to the first paying wallets.
+- **Their wallet isn't ours:** fine for us as long as nothing ties Zolva to $SIRO.
+- **Protocol:** Siro speaks x402 v2 (exact). Our endpoints say "x402 v1, exact scheme" (zolvaagent.app/api/x402/v1). Possible client mismatch: ask, don't assume.
 
-## DM v2 (owner knows the dev: no questions, a concrete idea that's easy for them). Use this one.
-> Hey! Been watching Siro grow, "no result, no charge" is the right rule for agents.
->
-> An idea that should be zero work on your side: we list two Zolva tools through your Sell flow ourselves:
-> • Strategy backtest ($0.03): an agent describes a strategy in plain words and gets the backtest on Robinhood Chain stock tokens, ETH and BTC, compared with just holding
-> • Market scan ($0.02): every stock token at once, with price, trend and RSI
-> Both paid in USDG on Robinhood Chain, straight to our address, the way Sell already works.
->
-> That gives Siro's Ask a trading lane ("backtest this before I buy"), and it gives us a place where agents can pay per call. Once they're live, we both post about it and tag each other.
->
-> We'll set it up in the next few days and ping you when it's in.
+### Fit
+Good. It's a free distribution door on our own chain, payment comes straight to our payTo (0x3042…9c5d), and it's checkable on chain.
+
+### Hard lines
+- No $SIRO tie-in: no holder discount on Zolva's price, no token mention or reward campaign with our name.
+- No "partnership" wording.
+- After their test call, verify the USDG transfer to payTo on chain before saying anything public.
+
+### Reply (owner accepts the request, then sends; short messages)
+> hey, thanks for reaching out 🙌 the public failures list is a really nice touch, rare to see that
+> love it. let's start with the backtest: POST zolvaagent.app/api/x402/v1/backtest, $0.03 USDG on Robinhood Chain. it's the cleanest "check before you risk money" call
+> all four paid calls (backtest, scan, two vol trend signals) with prices are here: zolvaagent.app/api/x402/v1, docs at zolvaagent.app/docs/premium-api. bad input gets a 400 before any quote, so a typo costs nothing
+> one heads up: we're on x402 v1, exact scheme. if your client only speaks v2, tell us and we'll look at it
+> once your test call lands we'll check it on our side, then happy to see it listed

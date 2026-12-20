@@ -14,6 +14,7 @@ import { ROBINHOOD_CHAIN, ROBINHOOD_CHAIN_ID } from "@/lib/chain";
  */
 
 export type PrivyHandle = {
+  fundingAddress: string | null;
   login: () => void;
   logout: () => Promise<void>;
   /** Real money spike (owner only): lets Zolva's signer act on the embedded wallet under a policy. */
@@ -65,7 +66,9 @@ export default function PrivyIsland({ appId, ...bridge }: PrivyIslandProps) {
 }
 
 function PrivyBridge({ onReady, onAccessToken, onFailure }: Omit<PrivyIslandProps, "appId">) {
-  const { ready, authenticated, getAccessToken, logout } = usePrivy();
+  const { ready, authenticated, user, getAccessToken, logout } = usePrivy();
+  const wallet = user?.linkedAccounts.find(a => a.type === "wallet" && a.chainType === "ethereum" && a.walletClientType === "privy");
+  const fundingAddress = ready && authenticated && wallet?.type === "wallet" ? wallet.address.toLowerCase() : null;
   const { addSigners, removeSigners } = useSigners();
   const { exportWallet } = useExportWallet();
   const { sendTransaction } = useSendTransaction();
@@ -96,6 +99,7 @@ function PrivyBridge({ onReady, onAccessToken, onFailure }: Omit<PrivyIslandProp
 
   useEffect(() => {
     onReady({
+      fundingAddress,
       login: () => {
         // Privy not loaded (blocked script, bad app ID): say so instead of doing nothing.
         if (!ready) return onFailure("Email and Google sign in is unavailable right now. Please use a wallet or try again later.");
@@ -130,7 +134,7 @@ function PrivyBridge({ onReady, onAccessToken, onFailure }: Omit<PrivyIslandProp
         return signature;
       },
     });
-  }, [onReady, onFailure, ready, authenticated, login, logout, addSigners, removeSigners, exportWallet, sendTransaction, signMessage]);
+  }, [onReady, onFailure, ready, authenticated, fundingAddress, login, logout, addSigners, removeSigners, exportWallet, sendTransaction, signMessage]);
 
   return null;
 }

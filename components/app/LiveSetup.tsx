@@ -103,7 +103,8 @@ export function useLiveWallet(onStatus?: (status: LiveStatusView | null) => void
   return { address, openLogin, status, busy, error, allow, readFailed, updateBalances, refresh: () => setVersion((value) => value + 1) };
 }
 
-export function LiveSetup({ onStatus, fundingOwner, targetUsd }: { fundingOwner?: string | null; targetUsd: number; onStatus: (status: LiveStatusView | null) => void }) {
+export function LiveSetup({ onStatus, fundingOwner, fundingRevision, targetUsd }: { fundingOwner?: string | null; fundingRevision?: string; targetUsd: number; onStatus: (status: LiveStatusView | null) => void }) {
+  const { fundingAddress } = useAuth();
   const { address, openLogin, status, busy, error, allow, refresh, readFailed, updateBalances } = useLiveWallet(onStatus);
   if (!address) {
     return (
@@ -161,8 +162,8 @@ export function LiveSetup({ onStatus, fundingOwner, targetUsd }: { fundingOwner?
               Refresh
             </button>
           </span>
-          {status.enabled && !status.hasActiveLiveAgent && fundingOwner === address && (
-            <WalletFunding owner={address} targetUsd={Math.min(status.maxCapitalUsd, Math.max(10, targetUsd))} onDelivered={updateBalances} />
+          {status.enabled && !status.hasActiveLiveAgent && fundingOwner === address && fundingAddress === address && (
+            <WalletFunding owner={address} revision={fundingRevision} targetUsd={Math.min(status.maxCapitalUsd, Math.max(10, targetUsd))} onDelivered={updateBalances} />
           )}
         </li>
         <li className="live-step">

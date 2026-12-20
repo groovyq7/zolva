@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateFunding } from "@/lib/live/funding-session";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -148,6 +149,7 @@ const PAPER_ONLY_STRATEGIES: readonly Strategy[] = ["dip_hunter", "spike_fade"];
 
 export function Studio({
   fundingOwner,
+  fundingRevision,
   market,
   activeCount,
   initialStrategy,
@@ -156,6 +158,7 @@ export function Studio({
   template = null,
 }: {
   fundingOwner?: string | null;
+  fundingRevision?: string;
   market: Market;
   activeCount: number;
   initialStrategy?: string;
@@ -352,7 +355,11 @@ export function Studio({
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const launchRef = useRef<HTMLDialogElement>(null);
-  const [launch, setLaunch] = useState<{ busy: boolean; error: string | null; terms: boolean; residence: boolean; risk: boolean }>({ busy: false, error: null, terms: false, residence: false, risk: false });
+  const [launch, setLaunch] = useState<{ capital?: number; busy: boolean; error: string | null; terms: boolean; residence: boolean; risk: boolean }>({ busy: false, error: null, terms: false, residence: false, risk: false });
+
+  // A checkout balance update must never raise the amount being approved.
+  const launchCapital = launch.capital ?? agentCapital;
+  const launchBlocked = live && (!liveReady(liveStatus) || launchCapital < 10 || launchCapital > liveCap);
 
   const openLaunch = () => {
     setShowErrors(true);
@@ -362,7 +369,7 @@ export function Studio({
       return;
     }
     const show = () => {
-      setLaunch({ busy: false, error: null, terms: false, residence: false, risk: false });
+      setLaunch({ capital: agentCapital, busy: false, error: null, terms: false, residence: false, risk: false });
       launchRef.current?.showModal();
     };
     track("launch_click", address ? undefined : "logged_out");
@@ -388,11 +395,12 @@ export function Studio({
     if (!address || !resumeLaunch.current) return;
     resumeLaunch.current = false;
     clearDraft();
-    setLaunch({ busy: false, error: null, terms: false, residence: false, risk: false });
+    setLaunch({ capital: agentCapital, busy: false, error: null, terms: false, residence: false, risk: false });
     launchRef.current?.showModal();
-  }, [address]);
+  }, [address, agentCapital]);
 
   const submitLaunch = async () => {
+    if (launchBlocked) return;
     if (!launch.terms || !launch.residence || (live && !launch.risk)) {
       setLaunch((state) => ({ ...state, error: live ? "Please tick all three boxes to continue." : "Please tick both boxes to continue." }));
       return;
@@ -407,7 +415,7 @@ export function Studio({
         rules: strategy === "custom" ? rules : undefined,
         tokens: symbols.map((symbol) => market.tokens.find((token) => token.symbol === symbol)!.address),
         venue,
-        capital: agentCapital,
+        capital: launchCapital,
         maxPositionPct,
         stopLossPct,
         acceptTerms: true,
@@ -428,6 +436,7 @@ export function Studio({
       setLaunch((state) => ({ ...state, busy: false, error: body.error ?? "Launching failed. Please try again." }));
       return;
     }
+    if (live) invalidateFunding();
     launchRef.current?.close();
     // launch_ok is recorded by /api/agents on the server (lib/funnel-server.ts).
     toast(live ? "Real money agent launched. Its first decision comes at the top of the next hour." : "Agent launched. It stays private until you publish it to the leaderboard.");
@@ -539,7 +548,7 @@ export function Studio({
             </div>
             {live && (sessionChanged
               ? <p role="status">Your account changed in another tab. Reload Studio to check your wallet.</p>
-              : <LiveSetup key={address} fundingOwner={fundingOwner} targetUsd={liveCapital} onStatus={setLiveStatus} />)}
+              : <LiveSetup key={address} fundingOwner={fundingOwner} fundingRevision={fundingRevision} targetUsd={liveCapital} onStatus={setLiveStatus} />)}
           </div>
 
           <div className="form-section" role="radiogroup" aria-labelledby="venue-label">
@@ -851,7 +860,7 @@ export function Studio({
           </h2>
           <p className="muted">
             {live
-              ? `It trades ${usd(agentCapital)} of real USDG from your wallet on Uniswap. Its first decision comes at the top of the next hour.`
+              ? `It trades ${usd(launchCapital)} of real USDG from your wallet on Uniswap. Its first decision comes at the top of the next hour.`
               : "It trades virtual money only. Its first decision comes at the top of the next hour."}
           </p>
           <RulesSummary
@@ -864,7 +873,7 @@ export function Studio({
             <div className="verdict">
               <i className={`ph ${liveReady(liveStatus) ? "ph-wallet" : "ph-warning-circle loss"}`} />
               <span>
-                {liveReady(liveStatus)
+                {launchCapital > liveCap ? "Your available capital changed. Close this window and review your amount again." : liveReady(liveStatus)
                   ? "One real money agent at a time. Stop it or sell its holdings from its page whenever you want."
                   : "Finish the real money steps first: allow Zolva, then fund your wallet with USDG and a little ETH."}
               </span>
@@ -907,7 +916,7 @@ export function Studio({
             <button className="button button--ghost" type="button" onClick={() => launchRef.current?.close()}>
               Cancel
             </button>
-            <button className="button button--primary" type="submit" disabled={launch.busy || (live ? !liveReady(liveStatus) || agentCapital < 10 : activeCount >= MAX_ACTIVE)}>
+            <button className="button button--primary" type="submit" disabled={launch.busy || (live ? launchBlocked : activeCount >= MAX_ACTIVE)}>
               {launch.busy ? "Launching…" : live ? "Launch with real money" : "Launch agent"}
             </button>
           </div>

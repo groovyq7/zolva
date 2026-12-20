@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateFunding } from "@/lib/live/funding-session";
 import Link from "next/link";
 import { RealMoneyPill } from "@/components/app/AgentKind";
 import { copyBlock } from "@/lib/agents/copy";
@@ -201,6 +202,7 @@ export function AgentView({
     pauseRef.current?.close();
     if (!response.ok)
       return toast(body.error ?? "Updating failed. Please try again.");
+    if (isLive && status === "active") invalidateFunding();
     toast(
       status === "active"
         ? "Agent resumed. It continues from the next hour."

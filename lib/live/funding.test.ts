@@ -143,19 +143,50 @@ describe("interrupted funding", () => {
     expect(service.getIntentRecoveryStatus).toHaveBeenCalledWith("deposit", 0, { signal });
   });
 
-  it("ignores unrelated chains, unspent sources and successful transfers", async () => {
-    const unrelated = [
-      [steps[0], steps[1], { ...steps[2], chainId: 1 }],
-      [steps[0], { ...steps[1], status: "error" }, steps[2]],
-      [{ ...steps[0], transactionHash: null }, steps[1], steps[2]],
-      [{ ...steps[0], status: "error" }, steps[1], steps[2]],
-      steps.slice(1),
-    ].map((route) => ({ ...stopped, intents: [{ ...stopped.intents[0], steps: route }] }));
+  const failedCredit = { ...steps[1], status: "error" };
+  const unsentOrUnconfirmed = { ...steps[0], status: "error", transactionHash: null };
+  it.each([
+    ["source paid but credit failed", [steps[0], failedCredit, steps[2]]],
+    ["source hash missing", [{ ...steps[0], transactionHash: null }, steps[1], steps[2]]],
+    ["source settlement proof pending", [{ ...steps[0], status: "executing" }, steps[1], steps[2]]],
+    ["source marked failed with a hash", [{ ...steps[0], status: "error" }, steps[1], steps[2]]],
+    ["no hash on a stopped route", [unsentOrUnconfirmed, failedCredit, steps[2]]],
+    ["payout proof pending", [steps[0], steps[1], { ...steps[2], status: "executing" }]],
+    ["same-chain payment", [{ ...steps[2], index: 0 }]],
+  ] as const)("requires an authoritative result for %s", async (_, route) => {
     const service = {
-      getWalletActions: async () => [...unrelated, { ...stopped, status: "success" }],
+      getWalletActions: async () => [{ ...stopped, intents: [{ ...stopped.intents[0], steps: [...route] }] }],
+      getIntentRecoveryStatus: vi.fn(async () => "unresolved" as const),
+    };
+    expect(await hasUnresolvedDelivery(service, owner, signal)).toBe(true);
+    expect(service.getIntentRecoveryStatus).toHaveBeenCalledExactlyOnceWith("deposit", 0, { signal });
+  });
+
+  it("clears a stopped, unspent route when recovery confirms cancellation", async () => {
+    const service = {
+      getWalletActions: async () => [{ ...stopped, intents: [{ ...stopped.intents[0], steps: [unsentOrUnconfirmed, failedCredit, steps[2]] }] }],
+      getIntentRecoveryStatus: vi.fn(async () => "cancelled" as const),
+    };
+    expect(await hasUnresolvedDelivery(service, owner, signal)).toBe(false);
+    expect(service.getIntentRecoveryStatus).toHaveBeenCalledOnce();
+  });
+
+  it("ignores other destinations, cancelled, successful and SDK-managed pending actions", async () => {
+    const elsewhere = { ...stopped, intents: [{ ...stopped.intents[0], steps: [steps[0], steps[1], { ...steps[2], chainId: 1 }] }] };
+    const service = {
+      getWalletActions: async () => [elsewhere, ...["cancelled", "success", "executing"].map((status) => ({ ...stopped, status }))],
       getIntentRecoveryStatus: vi.fn(async () => "unresolved" as const),
     };
     expect(await hasUnresolvedDelivery(service, owner, signal)).toBe(false);
+    expect(service.getIntentRecoveryStatus).not.toHaveBeenCalled();
+  });
+
+  it("never clears a truncated step list", async () => {
+    const service = {
+      getWalletActions: async () => [{ ...stopped, intents: [{ ...stopped.intents[0], steps: steps.slice(1) }] }],
+      getIntentRecoveryStatus: vi.fn(async () => "completed" as const),
+    };
+    await expect(hasUnresolvedDelivery(service, owner, signal)).rejects.toThrow(/incomplete/);
     expect(service.getIntentRecoveryStatus).not.toHaveBeenCalled();
   });
 

@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import type { PrivyHandle } from "@/components/ui/PrivyIsland";
 import { shortAddress } from "@/lib/format";
 import { hasInjectedWallet, signInWithWallet, WalletError } from "@/lib/wallet-client";
+import { invalidateFunding } from "@/lib/live/funding-session";
 import { track } from "@/lib/funnel";
 
 /**
@@ -22,6 +23,7 @@ type Auth = {
   /** Signed-in wallet address (lowercase) or null. */
   address: string | null;
   sessionChanged: boolean;
+  fundingAddress: string | null;
   /** Opens the login modal; `then` runs after a successful login. See LoginOptions. */
   openLogin: (then?: () => void, options?: LoginOptions) => void;
   logout: () => Promise<void>;
@@ -70,8 +72,10 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   const [loginState, setLoginState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   // Filled in once the Privy island has loaded.
   const privy = useRef<PrivyHandle | null>(null);
+  const [fundingAddress, setFundingAddress] = useState<string | null>(null);
   const onPrivyReady = useCallback((handle: PrivyHandle) => {
     privy.current = handle;
+    setFundingAddress(handle.fundingAddress);
   }, []);
 
   const toast = useCallback((message: string) => {
@@ -106,6 +110,7 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
 
   const logout = useCallback(async () => {
     setSessionChanged(true);
+    invalidateFunding();
     await fetch("/api/auth/logout", { method: "POST" });
     changes.current?.postMessage("changed");
     await privy.current?.logout().catch(() => {});
@@ -160,11 +165,13 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   };
 
   const onPrivyAccessToken = async (accessToken: string) => {
+    invalidateFunding(true);
     const response = await fetch("/api/auth/privy", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ accessToken }),
     }).catch(() => null);
+    invalidateFunding();
     const body = (await response?.json().catch(() => null)) as { address?: string; error?: string } | null;
     if (response?.ok && body?.address) return finishLogin(body.address);
     // Our session failed (blocked country, server error): end the Privy one too.
@@ -180,7 +187,7 @@ export function Providers({ initialAddress, privyAppId, children }: ProvidersPro
   );
 
   return (
-    <AuthContext.Provider value={{ address, sessionChanged, openLogin, logout, privy: () => privy.current }}>
+    <AuthContext.Provider value={{ address, sessionChanged, fundingAddress, openLogin, logout, privy: () => privy.current }}>
       <ToastContext.Provider value={toast}>
         {children}
 

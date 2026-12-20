@@ -175,3 +175,26 @@ Change-request DMs (owner sends; short messages):
 > and a few small ones: a stable spiceflow-core release without the version override (or why it's needed), what deposit-sdk does in the flow, a throttle on sync requests from the popup, and why Elysium is in the chain list. no rush on our side, happy to look again once it's updated
 
 - 2026-12-20: owner decision: **we host the checkout** (not Spicenet). DMs 2 and 3 above were rewritten for that: opt-in on our side, their funding.json stays a pause switch, and funding/ gets its own package.json. We build and deploy it on a separate subdomain we control; they add it to their Privy app's allowed origins. Tradeoff: we own SDK upgrades and need their heads-up on API changes. Development told.
+
+## 2026-12-20: owner: "sebisa mungkin tidak menyusahkan mereka, kita saja yang banyak effort"
+The change list is no longer sent to Spicenet. We adapt their PR ourselves (Development, in a wip/ branch on top of their commits, keeping their authorship). That covers:
+- opt-in env var
+- checkout hosted by us, with funding/ getting its own package.json
+- the cookie and launch gate running only when funding is on
+- logout and form changes split out
+- the sync throttle
+- dropping Elysium
+- the leftover line in the UI
+
+We only ask Spicenet what only they can answer or do. **These replace the 6 change-request DMs above (don't send those).**
+
+> thanks for the PR, really clean work, and the onchain test helps a lot 🙏
+
+> we'll take it from here: we'll host the checkout on our side and do a few small tweaks around how it's switched on in Studio. nothing you need to redo
+
+> a few quick questions when you have a sec:
+> - what's the 7702 delegate address, and is it audited or upgradeable?
+> - if some funds stay in the Spice Flow wallet, how does a user get them back?
+> - should we stay on spiceflow-core 0.11.0-private-rpc.1, and what does deposit-sdk do in the flow?
+
+> later we'll send you our checkout subdomain to add to your Privy app's allowed origins. a heads-up whenever the SDK or API changes would help a lot 🙌

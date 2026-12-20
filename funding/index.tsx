@@ -2,7 +2,7 @@ import { PrivyProvider } from "@privy-io/react-auth";
 import { createRoot } from "react-dom/client";
 import { isAddress } from "viem";
 
-import { fundingChains } from "@/lib/live/funding-chains";
+import { fundingChains } from "./chains";
 import { fundingOpeners } from "@/lib/live/funding-origins";
 import SpiceFunding from "./SpiceFunding";
 import "./styles.css";

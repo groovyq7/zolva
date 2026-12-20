@@ -3,10 +3,10 @@ import type { Asset } from "@spicenet-io/spiceflow-ui";
 import { decodeAbiParameters, decodeFunctionData, erc20Abi, getAddress, parseAbi, parseAbiParameters, zeroAddress } from "viem";
 import { describe, expect, it, vi } from "vitest";
 
-import { UNIVERSAL_ROUTER, WETH } from "../swap-zolva";
-import { ROBINHOOD_CHAIN_ID, USDG } from "./contracts";
-import { canFundWith, fundingCalls, hasUnresolvedDelivery, shortfall } from "./funding";
-import { fundingChains } from "./funding-chains";
+import { UNIVERSAL_ROUTER, WETH } from "../lib/swap-zolva";
+import { ROBINHOOD_CHAIN_ID, USDG } from "../lib/live/contracts";
+import { canFundWith, fundingCalls, hasUnresolvedDelivery, shortfall } from "./calls";
+import { fundingChains } from "./chains";
 
 const owner = "0x1111111111111111111111111111111111111111";
 const other = "0x2222222222222222222222222222222222222222";
@@ -16,8 +16,12 @@ const gas = 20_000_000_000_000n;
 const purchase = { fee: 100, maximum: 28_985n };
 
 describe("Zolva wallet funding", () => {
-  it("offers every mainnet chain that the installed SDK supports", () => {
-    expect(fundingChains.map((chain) => chain.id).sort()).toEqual(getChainIdsByNetwork("mainnet").sort());
+  it("offers only mainnet chains that the installed SDK supports, without Elysium", () => {
+    const supported = getChainIdsByNetwork("mainnet");
+    const offered = fundingChains.map((chain) => chain.id);
+    for (const id of offered) expect(supported).toContain(id);
+    expect(offered).not.toContain(99901);
+    expect(offered[0]).toBe(4663);
   });
 
   it.each([

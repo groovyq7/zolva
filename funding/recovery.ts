@@ -1,20 +1,7 @@
 import type { relayerService, UseSpiceSupplyResult } from "@spicenet-io/spiceflow-ui";
-import type { Address } from "viem";
+import type { FundingReview } from "../lib/live/funding-review";
 
-// An interrupted popup can look up this exact SDK submission, never replay it.
-export type FundingReview = {
-  executor: Address;
-  usdg: bigint;
-  eth: bigint;
-  actionId?: string;
-  idempotencyKey?: string;
-};
-
-export function sameReview(original: FundingReview, other?: FundingReview) {
-  if (!other || original.executor !== other.executor) return false;
-  return original.idempotencyKey ? original.idempotencyKey === other.idempotencyKey :
-    !!original.actionId && original.actionId === other.actionId;
-}
+export { sameReview, type FundingReview } from "../lib/live/funding-review";
 
 type Recovery = Pick<typeof relayerService, "getActionBySubmission" | "getIntentRecoveryStatus" | "getWalletActions">;
 

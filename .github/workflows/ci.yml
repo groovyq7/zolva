@@ -41,3 +41,13 @@ jobs:
 
       - name: Tests
         run: npm test
+
+      # Spice Flow checkout: its own package (funding/package.json), hosted on fund.zolvaagent.app.
+      - name: Funding checkout install
+        run: npm ci --prefix funding --no-audit --no-fund --ignore-scripts
+
+      - name: Funding checkout type check and tests
+        run: npm run typecheck --prefix funding && npm test --prefix funding
+
+      - name: Funding checkout build
+        run: npm run build --prefix funding

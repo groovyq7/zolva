@@ -33,6 +33,9 @@ const eslintConfig = defineConfig([
     // Local only (gitignored): video projects and scratch files.
     "video/**",
     ".tmp/**",
+    // Spice Flow checkout build output (its own package, funding/package.json):
+    "funding/dist/**",
+    "funding/node_modules/**",
   ]),
 ]);
 

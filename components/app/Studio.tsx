@@ -1,6 +1,6 @@
 "use client";
 
-import { invalidateFunding, studioSessionChanged } from "@/lib/live/funding-session";
+import { fundingEnabled, invalidateFunding, studioSessionChanged } from "@/lib/live/funding-session";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -206,7 +206,10 @@ export function Studio({
   const [mode, setMode] = useState<"paper" | "live">("paper");
   const [walletView, setWalletView] = useState<{ address: string | null; status: LiveStatusView | null } | null>(null);
   const setLiveStatus = useCallback((status: LiveStatusView | null) => setWalletView({ address, status }), [address]);
-  const staleSession = mode === "live" && !!address && (sessionChanged || (!!fundingOwner && fundingOwner !== address) || studioSessionChanged(fundingRevision));
+  // Spice Flow funding only: with funding off (the default) these session and
+  // launch checks are skipped and Studio launches exactly as before.
+  const fundingOn = fundingEnabled();
+  const staleSession = fundingOn && mode === "live" && !!address && (sessionChanged || (!!fundingOwner && fundingOwner !== address) || studioSessionChanged(fundingRevision));
   const liveStatus = walletView?.address === address && !staleSession ? walletView.status : null;
   const [liveCapital, setLiveCapital] = useState(50);
   const live = mode === "live";
@@ -359,9 +362,11 @@ export function Studio({
   const [launch, setLaunch] = useState<{ owner?: string | null; revision?: string; capital?: number; busy: boolean; error: string | null; terms: boolean; residence: boolean; risk: boolean }>({ busy: false, error: null, terms: false, residence: false, risk: false });
 
   // A checkout balance update must never raise the amount being approved.
-  const launchCapital = launch.capital ?? agentCapital;
-  const staleLaunch = staleSession || (!!launch.owner && (launch.owner !== address || launch.revision !== fundingRevision));
-  const launchBlocked = live && (staleLaunch || !liveReady(liveStatus) || launchCapital < 10 || launchCapital > liveCap);
+  const launchCapital = fundingOn ? launch.capital ?? agentCapital : agentCapital;
+  const staleLaunch = fundingOn && (staleSession || (!!launch.owner && (launch.owner !== address || launch.revision !== fundingRevision)));
+  const launchBlocked = live && (fundingOn
+    ? staleLaunch || !liveReady(liveStatus) || launchCapital < 10 || launchCapital > liveCap
+    : !liveReady(liveStatus) || agentCapital < 10);
 
   const openLaunch = () => {
     setShowErrors(true);
@@ -404,7 +409,7 @@ export function Studio({
   const submitLaunch = async () => {
     if (launchBlocked) return;
     // The cookie can change after the last render, before the tab gets a login notification.
-    if (live && studioSessionChanged(fundingRevision)) {
+    if (fundingOn && live && studioSessionChanged(fundingRevision)) {
       setWalletView(null);
       return;
     }
@@ -470,8 +475,7 @@ export function Studio({
       </div>
 
       <div className="studio">
-        {/* LiveApply owns its own form. A nested form would reload Studio. */}
-        <div className="card">
+        <form className="card" noValidate onSubmit={(event) => event.preventDefault()}>
           {!template && presets.length > 0 && (
             <div className="form-section" role="radiogroup" aria-labelledby="preset-label">
               <div className="form-section__label" id="preset-label">
@@ -812,7 +816,7 @@ export function Studio({
           )}
           </>
           )}
-        </div>
+        </form>
 
         <aside className="studio__result" aria-live="polite">
           {!symbols.length || !backtest ? (
@@ -881,7 +885,7 @@ export function Studio({
               <i className={`ph ${liveReady(liveStatus) ? "ph-wallet" : "ph-warning-circle loss"}`} />
               <span>
                 {staleLaunch ? "Your session changed. Reload Studio to check your wallet." :
-                  launchCapital > liveCap ? "Your available capital changed. Close this window and review your amount again." : liveReady(liveStatus)
+                  fundingOn && launchCapital > liveCap ? "Your available capital changed. Close this window and review your amount again." : liveReady(liveStatus)
                   ? "One real money agent at a time. Stop it or sell its holdings from its page whenever you want."
                   : "Finish the real money steps first: allow Zolva, then fund your wallet with USDG and a little ETH."}
               </span>

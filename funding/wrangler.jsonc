@@ -1,0 +1,11 @@
+{
+  // Static Spice Flow checkout, separate from the pitwise Worker. It must stay on
+  // its own origin: Studio only talks to it through postMessage (lib/live/funding-origins.ts).
+  // Deploy only from main, after the owner's yes: npm run deploy (in this folder).
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "zolva-fund",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "workers_dev": false,
+  "routes": [{ "pattern": "fund.zolvaagent.app", "custom_domain": true }]
+}

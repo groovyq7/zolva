@@ -1,0 +1,37 @@
+{
+  "name": "zolva-funding-checkout",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Spice Flow funding checkout for Agent Studio. Built from a reviewed commit and hosted by Zolva on fund.zolvaagent.app. Kept apart from the main app so its packages never ship in Studio.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node ../node_modules/vitest/vitest.mjs run --config vitest.config.ts",
+    "typecheck": "node ../node_modules/typescript/bin/tsc --noEmit -p .",
+    "deploy": "node build.mjs && wrangler deploy"
+  },
+  "dependencies": {
+    "@privy-io/react-auth": "3.49.0",
+    "@spicenet-io/spiceflow-core": "0.11.0-private-rpc.1",
+    "@spicenet-io/spiceflow-ui": "5.0.6",
+    "@tanstack/react-query": "5.104.3",
+    "ox": "0.14.56",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "viem": "2.57.7",
+    "wagmi": "2.19.5"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "wrangler": "4.151.0"
+  },
+  "overrides": {
+    "@spicenet-io/spiceflow-ui": {
+      "react": "19.2.8",
+      "react-dom": "19.2.8",
+      "@spicenet-io/spiceflow-core": "0.11.0-private-rpc.1"
+    }
+  }
+}

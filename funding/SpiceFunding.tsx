@@ -11,8 +11,8 @@ import { getAccount } from "wagmi/actions";
 import { fundingBalance } from "@/lib/live/funding-balance";
 import { shortAddress } from "@/lib/format";
 import { ROBINHOOD_CHAIN_ID, USDG } from "@/lib/live/contracts";
-import { canFundWith, fundingCalls, fundingToken, hasUnresolvedDelivery, shortfall } from "@/lib/live/funding";
-import { fundingChains } from "@/lib/live/funding-chains";
+import { canFundWith, fundingCalls, fundingToken, hasUnresolvedDelivery, shortfall } from "./calls";
+import { fundingChains } from "./chains";
 import { WETH } from "@/lib/swap-zolva";
 
 import { canReleaseReview, originalDelivery, type FundingReview } from "./recovery";
@@ -633,6 +633,7 @@ function FundingForm(props: FundingProps & FundingAccount & {
         <>
           <FundingFees review={feeReview} executor={executor} />
           <span className="muted">Smart wallet delegation (EIP-7702) can persist on your Spice Flow wallet. Your Zolva wallet grants no approvals. Funding does not start trading.</span>
+          <span className="muted">Anything not delivered stays in your Spice Flow funding wallet ({shortAddress(executor)}), not in Zolva. Only Spice Flow, signed in with this paying wallet, can move it.</span>
         </>
       )}
       <div role="status">

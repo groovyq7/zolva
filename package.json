@@ -4,7 +4,6 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "build:funding": "node funding/build.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -48,18 +47,13 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@privy-io/node": "^0.35.0",
     "@privy-io/react-auth": "^3.49.0",
-    "@spicenet-io/spiceflow-core": "0.11.0-private-rpc.1",
-    "@spicenet-io/spiceflow-ui": "5.0.6",
     "@supabase/supabase-js": "^2.117.3",
-    "@tanstack/react-query": "5.104.3",
     "lightweight-charts": "^5.4.0",
     "next": "^16.4.6",
-    "ox": "0.14.56",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "server-only": "^0.0.1",
     "viem": "^2.57.7",
-    "wagmi": "2.19.5",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -68,7 +62,6 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "esbuild": "0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4.3.3",
@@ -79,11 +72,6 @@
   "overrides": {
     "permissionless": {
       "ox": "$ox"
-    },
-    "@spicenet-io/spiceflow-ui": {
-      "react": "$react",
-      "react-dom": "$react-dom",
-      "@spicenet-io/spiceflow-core": "$@spicenet-io/spiceflow-core"
     }
   }
 }

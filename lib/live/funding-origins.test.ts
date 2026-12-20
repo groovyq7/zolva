@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { fundingOpeners, fundingOrigin } from "./funding-origins";
 
 describe("Spice checkout origins", () => {
-  const checkout = "https://zolva.spicenet.io";
+  const checkout = "https://fund.zolvaagent.app";
   const local = "http://127.0.0.1:3000";
 
   it.each(["https://zolvaagent.app", "https://www.zolvaagent.app"])("pairs %s with the configured HTTPS checkout", (studio) => {
     expect(fundingOrigin(checkout, studio)).toBe(checkout);
     expect(fundingOpeners(checkout)).toContain(studio);
     expect(fundingOrigin(local, studio)).toBeNull();
-    for (const value of [undefined, "", studio, "https://example.spicenet.io", "http://example.spicenet.io", "https://example.spicenet.io.evil.test",
-      checkout + "/pay", checkout + ":443", "https://app@host.spicenet.io", "https://spicenet.io"]) {
+    for (const value of [undefined, "", studio, "https://zolva.spicenet.io", "http://fund.zolvaagent.app", "https://fund.zolvaagent.app.evil.test",
+      checkout + "/pay", checkout + ":443", "https://app@fund.zolvaagent.app", "https://zolvaagent.app"]) {
       expect(fundingOrigin(value, studio)).toBeNull();
     }
   });

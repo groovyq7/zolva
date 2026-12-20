@@ -4,7 +4,7 @@ import { encodeFunctionData, erc20Abi, getAddress, toHex } from "viem";
 import { createSiweMessage } from "viem/siwe";
 
 import { ROBINHOOD_CHAIN, ROBINHOOD_CHAIN_ID } from "@/lib/chain";
-import { invalidateStudioSession } from "@/lib/live/funding-session";
+import { beginSessionChange } from "@/lib/live/funding-session";
 import { linkWalletMessage } from "@/lib/tiers";
 
 type Eip1193Provider = {
@@ -50,12 +50,18 @@ export async function signInWithWallet(): Promise<string> {
     const signature = await ethereum.request({ method: "personal_sign", params: [message, account] });
 
     // The browser applies Set-Cookie before the login response body is read.
-    invalidateStudioSession(true);
+    const finish = beginSessionChange();
     const response = await fetch("/api/auth/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, signature }),
-    }).finally(() => invalidateStudioSession());
+    }).then((result) => {
+      finish(result.ok);
+      return result;
+    }, (cause: unknown) => {
+      finish(false);
+      throw cause;
+    });
     const body = (await response.json().catch(() => ({}))) as { address?: string; error?: string };
     if (!response.ok || !body.address) throw new WalletError(body.error ?? "Sign in failed. Please try again.");
     return body.address;
